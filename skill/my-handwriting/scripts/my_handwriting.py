@@ -43,7 +43,7 @@ import sys
 import unicodedata
 import zlib
 
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 FORMAT = "my-handwriting-glyphs"
 LEGACY_FORMATS = ("handschrift-glyphs",)       # name of the format before the project was renamed
 SUPPORTED_FORMAT_VERSIONS = (1,)
@@ -1464,10 +1464,16 @@ def build_pages(text, gs, opt):
                 for st in b.ink:
                     add_ink(pg, tf(st, x, h))
                 pg.marks += [tf(st, x, h) for st in b.marks]
-    pen = opt.pen if getattr(opt, "pen", None) else max(0.25, size * 0.075)
+    pen = pen_width(opt, size)
     for pg in pages:
         keep_inside(pg, pen, fit, opt.paper, grid)
     return pages, ts, sum(1 for ln in lines if not ln.pagebreak)
+
+
+def pen_width(opt, size):
+    """Pen width in mm: --pen or 7.5 % of the size, times the app's line width (--line-width in %, 100 = normal)."""
+    lw = getattr(opt, "line_width", None) or 100
+    return (opt.pen if getattr(opt, "pen", None) else max(0.25, size * 0.075)) * max(25, min(300, lw)) / 100.0
 
 
 def keep_inside(pg, pen, fit, paper, grid):
@@ -1772,22 +1778,22 @@ def write_png(path, pages, color, pen, transparent=False, dpi=200):
 #  Commands
 # --------------------------------------------------------------------------- #
 CLAUDE_DEFAULTS = {"lang": None, "paper": "lined", "size": 6.0, "color": "black", "page": "a4", "fallback": "font", "realism": True,
-                   "align": "left", "variation": 1.0}
+                   "align": "left", "variation": 1.0, "line": 100}
 
 # Labels of the settings line Claude shows before its answer - the exact words of the app
 # (js/lang/<code>.js; tests/py_test.py checks that they stay identical). "on"/"off" are only here.
 SETTING_LABELS = {
-    "de": ["Einstellungen", "Größe", "Papier", "Format", "Farbe", "Ausrichtung", "Unregelmäßigkeit", "Echt wirken lassen (empfohlen)", "Fehlende Zeichen ergänzen (Standard-Handschrift)", "Transparenter Hintergrund", "Blanko", "Liniert", "Kariert", "A4", "A5", "US-Letter", "Passend zum Text", "Blau", "Schwarz", "Königsblau", "Rot", "Grün", "Bleistift", "Links", "Mitte", "Rechts", "an", "aus"],
-    "en": ["Settings", "Size", "Paper", "Format", "Colour", "Alignment", "Irregularity", "Make it look real (recommended)", "Fill in missing characters (standard handwriting)", "Transparent background", "Blank", "Lined", "Squared", "A4", "A5", "US Letter", "Fit to text", "Blue", "Black", "Royal blue", "Red", "Green", "Pencil", "Left", "Centre", "Right", "on", "off"],
-    "es": ["Ajustes", "Tamaño", "Papel", "Formato", "Color", "Alineación", "Irregularidad", "Aspecto real (recomendado)", "Completar caracteres que faltan (letra estándar)", "Fondo transparente", "Liso", "Rayado", "Cuadriculado", "A4", "A5", "Carta (EE. UU.)", "Ajustado al texto", "Azul", "Negro", "Azul real", "Rojo", "Verde", "Lápiz", "Izquierda", "Centro", "Derecha", "activado", "desactivado"],
-    "fr": ["Réglages", "Taille", "Papier", "Format", "Couleur", "Alignement", "Irrégularité", "Rendu réaliste (recommandé)", "Compléter les caractères manquants (écriture standard)", "Fond transparent", "Uni", "Ligné", "Quadrillé", "A4", "A5", "Lettre US", "Ajusté au texte", "Bleu", "Noir", "Bleu roi", "Rouge", "Vert", "Crayon", "Gauche", "Centre", "Droite", "activé", "désactivé"],
-    "it": ["Impostazioni", "Dimensione", "Carta", "Formato", "Colore", "Allineamento", "Irregolarità", "Aspetto reale (consigliato)", "Completa i caratteri mancanti (grafia standard)", "Sfondo trasparente", "Bianca", "A righe", "A quadretti", "A4", "A5", "Lettera USA", "Adattato al testo", "Blu", "Nero", "Blu reale", "Rosso", "Verde", "Matita", "Sinistra", "Centro", "Destra", "attivo", "disattivo"],
-    "pl": ["Ustawienia", "Rozmiar", "Papier", "Format", "Kolor", "Wyrównanie", "Nieregularność", "Naturalny wygląd (zalecane)", "Uzupełniaj brakujące znaki (pismo standardowe)", "Przezroczyste tło", "Gładki", "W linie", "W kratkę", "A4", "A5", "US Letter", "Dopasowany do tekstu", "Niebieski", "Czarny", "Królewski niebieski", "Czerwony", "Zielony", "Ołówek", "Do lewej", "Do środka", "Do prawej", "włączone", "wyłączone"],
+    "de": ["Einstellungen", "Größe", "Papier", "Format", "Farbe", "Ausrichtung", "Unregelmäßigkeit", "Echt wirken lassen (empfohlen)", "Fehlende Zeichen ergänzen (Standard-Handschrift)", "Transparenter Hintergrund", "Blanko", "Liniert", "Kariert", "A4", "A5", "US-Letter", "Passend zum Text", "Blau", "Schwarz", "Königsblau", "Rot", "Grün", "Bleistift", "Links", "Mitte", "Rechts", "an", "aus", "Strichstärke"],
+    "en": ["Settings", "Size", "Paper", "Format", "Colour", "Alignment", "Irregularity", "Make it look real (recommended)", "Fill in missing characters (standard handwriting)", "Transparent background", "Blank", "Lined", "Squared", "A4", "A5", "US Letter", "Fit to text", "Blue", "Black", "Royal blue", "Red", "Green", "Pencil", "Left", "Centre", "Right", "on", "off", "Line width"],
+    "es": ["Ajustes", "Tamaño", "Papel", "Formato", "Color", "Alineación", "Irregularidad", "Aspecto real (recomendado)", "Completar caracteres que faltan (letra estándar)", "Fondo transparente", "Liso", "Rayado", "Cuadriculado", "A4", "A5", "Carta (EE. UU.)", "Ajustado al texto", "Azul", "Negro", "Azul real", "Rojo", "Verde", "Lápiz", "Izquierda", "Centro", "Derecha", "activado", "desactivado", "Grosor del trazo"],
+    "fr": ["Réglages", "Taille", "Papier", "Format", "Couleur", "Alignement", "Irrégularité", "Rendu réaliste (recommandé)", "Compléter les caractères manquants (écriture standard)", "Fond transparent", "Uni", "Ligné", "Quadrillé", "A4", "A5", "Lettre US", "Ajusté au texte", "Bleu", "Noir", "Bleu roi", "Rouge", "Vert", "Crayon", "Gauche", "Centre", "Droite", "activé", "désactivé", "Épaisseur du trait"],
+    "it": ["Impostazioni", "Dimensione", "Carta", "Formato", "Colore", "Allineamento", "Irregolarità", "Aspetto reale (consigliato)", "Completa i caratteri mancanti (grafia standard)", "Sfondo trasparente", "Bianca", "A righe", "A quadretti", "A4", "A5", "Lettera USA", "Adattato al testo", "Blu", "Nero", "Blu reale", "Rosso", "Verde", "Matita", "Sinistra", "Centro", "Destra", "attivo", "disattivo", "Spessore del tratto"],
+    "pl": ["Ustawienia", "Rozmiar", "Papier", "Format", "Kolor", "Wyrównanie", "Nieregularność", "Naturalny wygląd (zalecane)", "Uzupełniaj brakujące znaki (pismo standardowe)", "Przezroczyste tło", "Gładki", "W linie", "W kratkę", "A4", "A5", "US Letter", "Dopasowany do tekstu", "Niebieski", "Czarny", "Królewski niebieski", "Czerwony", "Zielony", "Ołówek", "Do lewej", "Do środka", "Do prawej", "włączone", "wyłączone", "Grubość linii"],
 }
 SETTING_KEYS = ["set.title", "write.size", "write.paper", "write.page", "write.color", "write.align", "write.variation",
                 "set.realismOn", "write.fallbackOn", "write.transparent", "paper.blank", "paper.lined", "paper.grid",
                 "page.a4", "page.a5", "page.letter", "page.auto", "color.blue", "color.black", "color.royal", "color.red",
-                "color.green", "color.pencil", "align.left", "align.center", "align.right", "on", "off"]
+                "color.green", "color.pencil", "align.left", "align.center", "align.right", "on", "off", "set.padLine"]
 
 
 def irregularity(variation):
@@ -1811,6 +1817,7 @@ def settings_line(opt, lang):
         "%s: %s" % (lab["write.color"], lab.get("color." + str(opt.color).lower(), opt.color)),
         "%s: %s" % (lab["write.align"], lab.get("align." + opt.align, opt.align)),
         "%s: %d %%" % (lab["write.variation"], irregularity(opt.variation)),
+        "%s: %d %%" % (lab["set.padLine"], getattr(opt, "line_width", None) or 100),
         "%s: %s" % (short("set.realismOn"), yes(opt.realism)),
         "%s: %s" % (short("write.fallbackOn"), yes(opt.font)),
     ]
@@ -1934,6 +1941,8 @@ def claude_settings(gs):
             out["align"] = cs["align"]
         if isinstance(cs.get("variation"), (int, float)) and not isinstance(cs.get("variation"), bool) and 0 <= cs["variation"] <= 3:
             out["variation"] = float(cs["variation"])
+        if isinstance(cs.get("line"), (int, float)) and not isinstance(cs.get("line"), bool) and 25 <= cs["line"] <= 300:
+            out["line"] = int(round(cs["line"]))
     if out["lang"] is None:
         ui = gs.meta.get("settings", {}).get("lang")
         out["lang"] = ui if ui in LANG_ORDER else None
@@ -1994,6 +2003,8 @@ def cmd_render(opt):
         opt.variation = opt.irregularity / 50.0
     elif opt.variation is None:
         opt.variation = cs["variation"]
+    if opt.line_width is None:
+        opt.line_width = cs["line"]
     if opt.line_spacing is None and opt.paper == "lined" and opt.line_height is None:
         opt.line_spacing = max(6.0, opt.size * 1.9)
     if opt.line_height is None:
@@ -2004,7 +2015,7 @@ def cmd_render(opt):
         opt.seed = random.SystemRandom().randrange(1, 10 ** 6)
     validate_opts(opt)
     color = parse_color(opt.color)
-    pen = opt.pen if opt.pen else max(0.25, opt.size * 0.075)
+    pen = pen_width(opt, opt.size)
 
     pages, ts, n_lines = build_pages(text, gs, opt)
     if ts.missing and opt.missing == "error":
@@ -2027,7 +2038,7 @@ def cmd_render(opt):
         "settings": {"paper": opt.paper, "size": opt.size, "color": opt.color, "page": opt.page, "align": opt.align,
                      "irregularity": irregularity(opt.variation), "variation": opt.variation, "landscape": bool(opt.landscape),
                      "transparent": bool(opt.transparent), "markdown": bool(opt.markdown), "font": bool(opt.font),
-                     "realism": bool(opt.realism)},
+                     "realism": bool(opt.realism), "line_width": opt.line_width},
         "settings_line": settings_line(opt, cs["lang"]),
         # size of every page and where its ink is (mm, origin top left, pen width included): to place pieces
         # exactly (e.g. digits of a written calculation) use these numbers - never --margin 0 and a guess
@@ -2373,6 +2384,8 @@ def build_parser():
     r.add_argument("--line-height", type=float, help=L("Zeilenabstand als Vielfaches der Größe (Standard 2.0)", "Line spacing as a multiple of the size (default 2.0)"))
     r.add_argument("--line-spacing", type=float, help=L("Zeilenabstand direkt in mm (z. B. 8 für liniertes Papier)", "Line spacing in mm (e.g. 8 for lined paper)"))
     r.add_argument("--pen", type=float, help=L("Stiftbreite in mm (Standard: 7,5 %% der Größe, mind. 0,25)", "Pen width in mm (default: 7.5 %% of the size, at least 0.25)"))
+    r.add_argument("--line-width", type=int, help=L("Strichstärke in %% wie der Regler in der App: 25-300, 100 = normal (Standard aus der App)",
+                                                    "Line width in %% like the app's slider: 25-300, 100 = normal (default: from the app)"))
     r.add_argument("--color", help=L("Tintenfarbe: black, blue, royal, pencil, red, green oder #RRGGBB (Standard aus der App)",
                                      "Ink colour: black, blue, royal, pencil, red, green or #RRGGBB (default: from the app)"))
     r.add_argument("--paper", choices=["blank", "lined", "grid"], help=L("Papier: blank, lined (liniert), grid (kariert); Standard aus der App",
@@ -2447,6 +2460,7 @@ def validate_opts(opt):
         (opt.line_height is None or 0.8 <= opt.line_height <= 10, L("--line-height muss zwischen 0,8 und 10 liegen.", "--line-height must be between 0.8 and 10.")),
         (opt.line_spacing is None or 1 <= opt.line_spacing <= 200, L("--line-spacing muss zwischen 1 und 200 mm liegen.", "--line-spacing must be between 1 and 200 mm.")),
         (opt.pen is None or 0.05 <= opt.pen <= 10, L("--pen muss zwischen 0,05 und 10 mm liegen.", "--pen must be between 0.05 and 10 mm.")),
+        (getattr(opt, "line_width", None) is None or 25 <= opt.line_width <= 300, L("--line-width muss zwischen 25 und 300 %% liegen.", "--line-width must be between 25 and 300 %%.")),
         (opt.irregularity is None or 0 <= opt.irregularity <= 100, L("--irregularity muss zwischen 0 und 100 liegen.", "--irregularity must be between 0 and 100.")),
         (0 <= opt.variation <= 3, L("--irregularity muss zwischen 0 und 100 liegen (--variation 0–3).", "--irregularity must be between 0 and 100 (--variation 0-3).")),
         (-0.2 <= opt.tracking <= 2, L("--tracking muss zwischen -0,2 und 2 liegen.", "--tracking must be between -0.2 and 2.")),

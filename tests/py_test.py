@@ -4,6 +4,7 @@
     python tests/py_test.py      (builds its own synthetic fixture; Pillow needed for it and for PNG)
 """
 import json
+import re
 import math
 import os
 import subprocess
@@ -135,14 +136,15 @@ json.dump(withc, open(cpath, "w", encoding="utf-8"))
 code, out, err = run("render", "--glyphs", cpath, "--text", "Hi", "--out", os.path.join(tmp, "c.pdf"), "--json")
 rep = json.loads(out)
 ok(rep["settings"] == {"paper": "grid", "size": 8.0, "color": "black", "page": "a5", "align": "center", "irregularity": 20,
-                       "variation": 0.4, "landscape": False, "transparent": False, "markdown": False, "font": False, "realism": False},
+                       "variation": 0.4, "landscape": False, "transparent": False, "markdown": False, "font": False, "realism": False,
+                       "line_width": 100},
    "defaults from the app: %s" % rep["settings"])
 ok(rep["settings_line"] == "Einstellungen: Größe: 8 mm · Papier: Kariert · Format: A5 · Farbe: Schwarz · Ausrichtung: Mitte · "
-   "Unregelmäßigkeit: 20 % · Echt wirken lassen: aus · Fehlende Zeichen ergänzen: aus", "settings line in the app's language: %s" % rep["settings_line"])
+   "Unregelmäßigkeit: 20 % · Strichstärke: 100 % · Echt wirken lassen: aus · Fehlende Zeichen ergänzen: aus", "settings line in the app's language: %s" % rep["settings_line"])
 code, out, err = run("render", "--glyphs", cpath, "--text", "Hi", "--out", os.path.join(tmp, "c3.png"), "--irregularity", "80", "--align", "right",
                      "--color", "red", "--transparent")
 ok(code == 0 and out.splitlines()[0] == "Einstellungen: Größe: 8 mm · Papier: Kariert · Format: Passend zum Text · Farbe: Rot · "
-   "Ausrichtung: Rechts · Unregelmäßigkeit: 80 % · Echt wirken lassen: aus · Fehlende Zeichen ergänzen: aus · Transparenter Hintergrund: an",
+   "Ausrichtung: Rechts · Unregelmäßigkeit: 80 % · Strichstärke: 100 % · Echt wirken lassen: aus · Fehlende Zeichen ergänzen: aus · Transparenter Hintergrund: an",
    "settings line first, with the changes from the chat: %s" % out.splitlines()[:1])
 # nothing is cut off at the edge: --margin 0 (Claude placing single digits) once cut the left of "0" and "1"
 grown = 0
@@ -195,6 +197,24 @@ code, out, err = run("render", "--glyphs", cpath, "--text", "Hallo Welt", "--out
 ok(code == 0 and json.loads(out)["settings"]["realism"] is True, "--realism beats the app setting")
 code, out, err = run("render", "--glyphs", fx, "--text", "Hallo Welt", "--out", os.path.join(tmp, "r3.svg"), "--no-realism", "--seed", "4")
 ok(code == 0 and open(os.path.join(tmp, "r3.svg"), encoding="utf-8").read().count("stroke-linecap") == 1, "--no-realism: one even pen width")
+
+# the app's line width reaches the documents (--line-width, settings.claude.line)
+def _sw(path):
+    return max(float(v) for v in re.findall(r'stroke-width="([\d.]+)"', open(path, encoding="utf-8").read()))
+code, out, err = run("render", "--glyphs", fx, "--text", "Hallo", "--out", os.path.join(tmp, "lw1.svg"), "--no-realism", "--json")
+code2, out2, err2 = run("render", "--glyphs", fx, "--text", "Hallo", "--out", os.path.join(tmp, "lw2.svg"), "--no-realism", "--json", "--line-width", "200")
+ok(code == 0 and code2 == 0 and abs(_sw(os.path.join(tmp, "lw2.svg")) - 2 * _sw(os.path.join(tmp, "lw1.svg"))) < 0.01,
+   "--line-width 200 doubles the pen")
+ok("Line width: 200 %" in json.loads(out2)["settings_line"] and json.loads(out2)["settings"]["line_width"] == 200, "line width in the settings line")
+_lw = json.load(open(fx, encoding="utf-8"))
+_lw.setdefault("settings", {})["claude"] = {"line": 150}
+_lwf = os.path.join(tmp, "lw.json")
+json.dump(_lw, open(_lwf, "w", encoding="utf-8"))
+code, out, err = run("render", "--glyphs", _lwf, "--text", "Hallo", "--out", os.path.join(tmp, "lw3.svg"), "--no-realism", "--json")
+ok(code == 0 and json.loads(out)["settings"]["line_width"] == 150 and abs(_sw(os.path.join(tmp, "lw3.svg")) - 1.5 * _sw(os.path.join(tmp, "lw1.svg"))) < 0.01,
+   "line width from the app (settings.claude.line)")
+code, out, err = run("render", "--glyphs", fx, "--text", "Hi", "--out", os.path.join(tmp, "lw4.svg"), "--line-width", "400")
+ok(code != 0 and "line-width" in err, "--line-width above 300 is refused")
 
 # "fit to text": a short page after [[pagebreak]] stays short (same as the web app)
 code, out, err = run("render", "--glyphs", fx, "--text", "one\ntwo\nthree\nfour\n[[pagebreak]]\nfive", "--markdown",

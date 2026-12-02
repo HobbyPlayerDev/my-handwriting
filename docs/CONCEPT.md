@@ -66,7 +66,7 @@ are synced to Claude Code. Developers can still install locally with `my_handwri
                "boxTop": 1.45, "boxBottom": -0.6, "boxWidth": 2.2, "penWidth": 0.05 },
   "settings": { "target": 10, "custom": "π✓", "scripts": ["en", "de"], "lang": "de",
                 "claude": { "lang": "de", "paper": "lined", "size": 6, "color": "black", "page": "a4", "fallback": "font",
-                            "realism": true, "align": "left", "variation": 1 } },
+                            "realism": true, "align": "left", "variation": 1, "line": 100 } },
   "glyphs": { "A": [ { "id": "…uuid…", "created": 1763390000000, "dev": "pen",
                        "strokes": [[x, y, x, y, …], …] } ] } }
 ```

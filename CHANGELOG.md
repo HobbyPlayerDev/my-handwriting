@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 - 2026-12-02
+- **Fixed: the line width now reaches your documents.** A thicker or thinner line (Settings → Writing
+  area → Line width) was only shown while writing; "Write text" (PNG, SVG, PDF), the setup preview and
+  Claude still used the normal pen. Now all of them use the same width. Claude gets it with the exported
+  file (`claude.line`), can change it on request (`--line-width 150`) and lists it in its settings line.
+
 ## 1.7.0 - 2026-12-02
 - **The standard handwriting adapts to you:** characters you have not written yet now take on the
   style of the letters you did write – even from just a few: slant, how much the slant changes from

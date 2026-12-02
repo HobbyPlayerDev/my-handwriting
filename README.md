@@ -102,7 +102,7 @@ Claude first lists the settings it uses – the same as in the app – then answ
 language you chose in the app:
 
 > Settings: Size: 6 mm · Paper: Lined · Format: A4 · Colour: Black · Alignment: Left ·
-> Irregularity: 50 % · Make it look real: on · Fill in missing characters: on
+> Irregularity: 50 % · Line width: 100 % · Make it look real: on · Fill in missing characters: on
 
 The defaults come from **Settings → Documents** in the app. Ask for anything else in the chat
 ("bigger", "neater", "in red", "centred", "on squared paper") and Claude changes just that.

@@ -237,6 +237,15 @@ for (const bad of [{ size: 'abc' }, { variation: 'x' }, { margin: 'q', page: 'au
   const lo = R.buildPages('o x', new R.GlyphSet({ X: one([line(0, 0, 500, 1000), line(500, 0, 0, 1000)]) }, 1000), { font: FONT, seed: 1 });
   ok(lo.font.join('') === 'o', 'x from the own X, o from the font: ' + lo.font.join(''));
 }
+// 13. the app's line width (Settings) reaches the documents: SVG/PDF/canvas pen
+{
+  const pg = R.buildPages('Hallo', gs, { seed: 1, font: FONT, size: 6 }).pages[0];
+  const sw = o => R.toSVG(pg, Object.assign({ size: 6 }, o)).match(/stroke-width="([\d.]+)"/g).map(s => +s.split('"')[1]);
+  ok(Math.abs(R.penWidth({ size: 6, line: 200 }) - 0.9) < 1e-9 && R.penWidth({ size: 6 }) === R.penWidth({ size: 6, line: 'x' }), 'line width: 200 % = double pen, broken value = normal');
+  ok(Math.max(...sw({ line: 200 })) > Math.max(...sw({})) * 1.9 && Math.max(...sw({ line: 50 })) < Math.max(...sw({})) * 0.6, 'line width in the SVG');
+  const pdfW = o => (R.toPDF([pg], Object.assign({ size: 6 }, o)).match(/RG ([\d.]+) w 1 J/) || [0, 0])[1];
+  ok(Math.abs(pdfW({ line: 200 }) - 0.9 * 72 / 25.4) < 0.01 && Math.abs(pdfW({}) - 0.45 * 72 / 25.4) < 0.01, 'line width in the PDF (' + pdfW({}) + ' -> ' + pdfW({ line: 200 }) + ' pt)');
+}
 R.toPDFBlob(long.pages, { color: 'black' }).then(blob => blob.arrayBuffer()).then(ab => {
   const buf = Buffer.from(ab);
   checkPdf(buf, 'pdf-z');

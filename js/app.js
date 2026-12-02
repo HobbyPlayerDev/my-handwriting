@@ -7,7 +7,7 @@
   /* ------------------------------------------------------------------ *
    *  Constants – must match the Python renderer (data format version 1) *
    * ------------------------------------------------------------------ */
-  var APP_VERSION = '1.7.0';
+  var APP_VERSION = '1.7.1';
   var FORMAT = 'my-handwriting-glyphs';
   var LEGACY_FORMATS = ['handschrift-glyphs'];   // files from before the project was renamed
   var FORMAT_VERSION = 1;
@@ -1081,12 +1081,12 @@
     try {
       var gs = new Render.GlyphSet(state.glyphs, SCALE), d = wiz.docs;
       var res = Render.buildPages(t('wiz.docsSample'), gs, { page: 'auto', size: d.size, paper: d.paper, align: d.align || 'left', variation: docVar(d), seed: 7,
-        lineSpacing: d.paper === 'lined' ? Math.max(6, d.size * 1.9) : null, font: window.FallbackFont || null, fallbackFont: wiz.fallback, realism: wiz.real });
+        lineSpacing: d.paper === 'lined' ? Math.max(6, d.size * 1.9) : null, font: window.FallbackFont || null, fallbackFont: wiz.fallback, realism: wiz.real, line: padLine });
       var pg = res.pages[0], cssW = Math.max(200, c.parentNode.clientWidth || 400), k = Math.min(cssW / pg.w, 120 / pg.h);
       var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
       c.width = Math.round(pg.w * k * dpr); c.height = Math.round(pg.h * k * dpr); c.style.width = Math.round(pg.w * k) + 'px'; c.style.height = 'auto';
       var cx = c.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      Render.drawPage(cx, pg, k, { color: d.color, size: d.size, paper: d.paper, transparent: false });
+      Render.drawPage(cx, pg, k, { color: d.color, size: d.size, paper: d.paper, transparent: false, line: padLine });
     } catch (e) { c.style.display = 'none'; }
   }
   function renderWizard() {
@@ -1299,7 +1299,7 @@
       metrics: { scale: SCALE, unit: 'cap-height', cap: M.cap, xheight: M.xheight, baseline: M.baseline,
                  descender: M.descender, boxTop: M.boxTop, boxBottom: M.boxBottom, boxWidth: M.boxWidth, penWidth: PEN },
       settings: { target: target(), custom: state.settings.custom || '', scripts: scripts(), lang: I18N.lang(),
-                  claude: Object.assign({}, state.settings.claude, { lang: I18N.lang(), fallback: state.settings.fallbackFont === false ? 'box' : 'font', realism: state.settings.realism !== false }) },
+                  claude: Object.assign({}, state.settings.claude, { lang: I18N.lang(), fallback: state.settings.fallbackFont === false ? 'box' : 'font', realism: state.settings.realism !== false, line: padLine }) },
       glyphs: state.glyphs
     };
   }
@@ -1443,7 +1443,7 @@
     lastBuild = Render.buildPages(text, glyphSet, {
       page: w.page, size: w.size, paper: w.paper, align: w.align, variation: w.variation, seed: writeSeed,
       lineSpacing: w.paper === 'lined' ? Math.max(6, w.size * 1.9) : null, markdown: !!w.markdown,
-      font: window.FallbackFont || null, fallbackFont: state.settings.fallbackFont !== false, realism: state.settings.realism !== false,
+      font: window.FallbackFont || null, fallbackFont: state.settings.fallbackFont !== false, realism: state.settings.realism !== false, line: padLine,
       labels: { small: t('fb.small'), accent: t('fb.accent'), 'case': t('fb.case'), frac: t('fb.frac'), font: t('fb.font') }
     });
     return lastBuild;
@@ -1456,7 +1456,7 @@
     var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     c.width = Math.round(cssW * dpr); c.height = Math.round(pg.h * k * dpr); c.style.height = Math.round(pg.h * k) + 'px';
     var cx = c.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cssW, pg.h * k);
-    Render.drawPage(cx, pg, k, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent });
+    Render.drawPage(cx, pg, k, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent, line: padLine });
     var parts = [];
     if (res.missing.length) parts.push('<span>' + esc(t('write.missing', { c: res.missing.join(' ') })) + '</span>');
     if (res.font.length) parts.push('<span class="fb">' + esc(t('write.fontUsed', { c: res.font.slice(0, 40).join(' ') + (res.font.length > 40 ? ' …' : '') })) + '</span>');
@@ -1478,7 +1478,7 @@
     res.pages.forEach(function (pg, i) {
       var cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.round(pg.w * k)); cv.height = Math.max(1, Math.round(pg.h * k));
-      Render.drawPage(cv.getContext('2d'), pg, k, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent });
+      Render.drawPage(cv.getContext('2d'), pg, k, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent, line: padLine });
       setTimeout(function () { cv.toBlob(function (b) { if (b) download(outName('png', i), b); }, 'image/png'); }, i * 400);
     });
   });
@@ -1486,13 +1486,13 @@
     if (!glyphSet || !glyphSet.total()) return;
     var res = buildWrite(), w = ws();
     res.pages.forEach(function (pg, i) {
-      setTimeout(function () { download(outName('svg', i), Render.toSVG(pg, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent }), 'image/svg+xml'); }, i * 400);
+      setTimeout(function () { download(outName('svg', i), Render.toSVG(pg, { color: w.color, size: w.size, paper: w.paper, transparent: w.transparent, line: padLine }), 'image/svg+xml'); }, i * 400);
     });
   });
   $('wPdf').addEventListener('click', function () {
     if (!glyphSet || !glyphSet.total()) return;
     var res = buildWrite(), w = ws();
-    Render.toPDFBlob(res.pages, { color: w.color, size: w.size, paper: w.paper }).then(function (blob) { download(outName('pdf', 0), blob); });
+    Render.toPDFBlob(res.pages, { color: w.color, size: w.size, paper: w.paper, line: padLine }).then(function (blob) { download(outName('pdf', 0), blob); });
   });
 
   /* ------------------------------ settings ------------------------------ */

@@ -760,7 +760,7 @@
   /** opt: {page:'a4'|'a5'|'a3'|'letter'|'auto', landscape, width, margin, size, lineHeight, lineSpacing,
    *        paper:'blank'|'lined'|'grid', align, variation, tracking, wordSpace, kerning, seed, labels,
    *        markdown, font (standard-handwriting data), fallbackFont (false = red boxes),
-   *        realism (tremor, stretch, pen pressure, word hops)} */
+   *        realism (tremor, stretch, pen pressure, word hops), line (line width in %, 100 = normal)} */
   function buildPages(text, gs, opt) {
     var o = Object.assign({ page: 'a4', width: 180, size: 5, lineHeight: 2.0, paper: 'blank', align: 'left', variation: 1, seed: 1, markdown: false }, opt || {});
     if (o.margin === undefined || o.margin === null) o.margin = o.page === 'auto' ? 8 : 20;
@@ -883,7 +883,9 @@
 
   /* ---------------- output ---------------- */
   function color(c) { return INK[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : INK.black); }
-  function penWidth(o) { return o.pen || Math.max(0.25, (o.size || 5) * 0.075); }
+  // line width setting of the app (o.line in %, 25-300, 100 = normal) - the same pen for documents as on the writing area
+  function lineK(o) { var l = Number(o.line); return isFinite(l) && l > 0 ? Math.max(25, Math.min(300, l)) / 100 : 1; }
+  function penWidth(o) { return (o.pen || Math.max(0.25, (o.size || 5) * 0.075)) * lineK(o); }
   /* Ink strokes grouped by width factor (pen pressure, realism option): [[factor, strokes], ...]. */
   function inkGroups(pg) {
     if (!pg.inkW) return [[1, pg.ink]];
@@ -1021,7 +1023,7 @@
   }
 
   var api = { GlyphSet: GlyphSet, FontSet: FontSet, Typesetter: Typesetter, buildPages: buildPages, parseBlock: parseBlock, APPROX: APPROX, drawPage: drawPage, toSVG: toSVG, toPDF: toPDF, toPDFBlob: toPDFBlob,
-              makeRng: makeRng, suspectReasons: suspectReasons, INK: INK, PAGE_SIZES: PAGE_SIZES, FALLBACKS: FB,
+              makeRng: makeRng, penWidth: penWidth, suspectReasons: suspectReasons, INK: INK, PAGE_SIZES: PAGE_SIZES, FALLBACKS: FB,
               CASE_SAME: CASE_SAME, Style: Style, slantOf: slantOf, hash32: hash32 };
   if (typeof window !== 'undefined') window.Render = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

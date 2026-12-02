@@ -32,7 +32,8 @@ Run `python SCRIPT info` and read the JSON:
   asks for another language (`null` = the language the user writes in).
 - `claude` → the user's document defaults, the same as in the app: `paper`, `size` (mm), `color`,
   `page`, `align`, `irregularity` (the app's slider in %, 50 = default; `variation` is the same as a
-  number 0-2), `realism` ("look real": slight tremor, stretch and pen pressure) and `fallback`. The
+  number 0-2), `line` (line width in %, 100 = normal, the app's "Line width" slider), `realism`
+  ("look real": slight tremor, stretch and pen pressure) and `fallback`. The
   renderer already uses them; only pass options when the user asks for something else.
 - `languages_missing` / `missing_basic` → characters without own samples. They will appear in the
   standard handwriting (unless `claude.fallback` is `box`, then as red boxes).
@@ -78,6 +79,7 @@ earlier in the chat; keep a change for the rest of the chat):
 | in red, in pencil, a colour | `--color red` (black blue royal pencil red green or `#RRGGBB`; default black) |
 | centred, right-aligned | `--align center` / `right` |
 | neater, more even / wilder, messier | `--irregularity 20` / `--irregularity 80` (0-100 %, 50 = default) |
+| thicker / thinner lines | `--line-width 150` / `--line-width 70` (25-300 %, 100 = normal) |
 | less real, cleaner | `--no-realism` (`--realism` switches it back on) |
 | no standard handwriting | `--no-font` (red boxes for characters without samples) |
 | transparent background | `--transparent` with `.png` or `.svg` |
@@ -107,7 +109,7 @@ really must build a page from pieces (e.g. every digit of a column calculation a
 
 Start your answer with the report's `settings_line`, exactly as it is, on its own line - it lists
 every setting of this document in the words of the app and in the user's language (for example
-`Einstellungen: Größe: 6 mm · Papier: Liniert · … · Unregelmäßigkeit: 50 % · Echt wirken lassen: an`).
+`Einstellungen: Größe: 6 mm · Papier: Liniert · … · Unregelmäßigkeit: 50 % · Strichstärke: 100 % · Echt wirken lassen: an`).
 If you answer in another language than `claude.lang`, translate the line. Then give the answer you
 would give anyway, in the user's language (`claude.lang`).
 
