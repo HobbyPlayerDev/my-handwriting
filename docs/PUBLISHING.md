@@ -1,6 +1,6 @@
 # Publishing on GitHub
 
-## Check before every release (as of 2026-12-02, version 1.7.1)
+## Check before every release (as of 2026-12-02, version 1.7.2)
 
 | Question | Result |
 |---|---|

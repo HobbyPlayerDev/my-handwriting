@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2 - 2026-12-02
+- **The small sample pictures show your line width:** with a thicker line (Settings → Writing area →
+  Line width) the pictures under the writing area are now just as thick as the writing area and your
+  documents – live while you move the slider. Before, they always showed the thin normal line.
+
 ## 1.7.1 - 2026-12-02
 - **Fixed: the line width now reaches your documents.** A thicker or thinner line (Settings → Writing
   area → Line width) was only shown while writing; "Write text" (PNG, SVG, PDF), the setup preview and

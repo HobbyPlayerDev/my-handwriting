@@ -7,7 +7,7 @@
   /* ------------------------------------------------------------------ *
    *  Constants – must match the Python renderer (data format version 1) *
    * ------------------------------------------------------------------ */
-  var APP_VERSION = '1.7.1';
+  var APP_VERSION = '1.7.2';
   var FORMAT = 'my-handwriting-glyphs';
   var LEGACY_FORMATS = ['handschrift-glyphs'];   // files from before the project was renamed
   var FORMAT_VERSION = 1;
@@ -863,7 +863,7 @@
       c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px';
       var cx = c.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var u = W / M.boxWidth;
-      drawGuides(cx, u, W, true); inkStyle(cx, u);
+      drawGuides(cx, u, W, true); inkStyle(cx, u, padLineK());   // the chosen line width, like the writing area and the documents
       decodeStrokes(s).forEach(function (st) { strokePath(cx, st, u); });
       var no = document.createElement('span'); no.className = 'no'; no.textContent = (i + 1) + (sus[s.id] ? ' !' : '');
       var del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.innerHTML = icon('x'); del.title = t('sample.del');
@@ -1009,7 +1009,7 @@
     setTimeout(function () { if (!bg.classList.contains('show')) bg.classList.remove('hiding'); }, 230);
     if (id === 'mWizard') finishWizard(false);
     if (id === 'mSettings' && padPreview !== null) { padPreview = null; resizePad(true); }   // closed without Save
-    if (id === 'mSettings' && padLinePreview !== null) { padLinePreview = null; redrawPad(); }
+    if (id === 'mSettings' && padLinePreview !== null) { padLinePreview = null; redrawPad(); renderSamples(); }
     if (fromHistory) return;
     // a following dialog may open in the same step (settings -> setup helper): decide afterwards
     setTimeout(function () {
@@ -1534,7 +1534,7 @@
   function showPadLine() { $('setPadLineVal').textContent = $('setPadLine').value + ' %'; }
   $('setPadLine').addEventListener('input', function () {
     showPadLine();
-    padLinePreview = clamp(parseInt(this.value, 10) || 100, LINE_MIN, LINE_MAX); redrawPad();   // live, kept only with Save
+    padLinePreview = clamp(parseInt(this.value, 10) || 100, LINE_MIN, LINE_MAX); redrawPad(); renderSamples();   // live, kept only with Save
   });
   function showAlpha() { $('setAlphaVal').textContent = Math.round(parseFloat($('setAlpha').value) * 100) + ' %'; }
   $('setAlpha').addEventListener('input', function () {
@@ -1552,7 +1552,7 @@
     setPadScale(parseInt($('setPadSize').value, 10) || 100);
     padLine = clamp(Math.round((parseInt($('setPadLine').value, 10) || 100) / 25) * 25, LINE_MIN, LINE_MAX); padLinePreview = null;
     try { if (padLine === 100) localStorage.removeItem(LINE_KEY); else localStorage.setItem(LINE_KEY, String(padLine)); } catch (e) {}
-    redrawPad();
+    redrawPad(); renderSamples();
     var sc = [];
     $('setScripts').querySelectorAll('[data-script]').forEach(function (cb) { if (cb.checked) sc.push(cb.getAttribute('data-script')); });
     state.settings.scripts = sc;

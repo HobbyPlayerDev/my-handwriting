@@ -43,7 +43,7 @@ import sys
 import unicodedata
 import zlib
 
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 FORMAT = "my-handwriting-glyphs"
 LEGACY_FORMATS = ("handschrift-glyphs",)       # name of the format before the project was renamed
 SUPPORTED_FORMAT_VERSIONS = (1,)

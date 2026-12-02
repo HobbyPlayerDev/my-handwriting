@@ -155,6 +155,11 @@
     await closeAll(); ok('…back after closing without saving', Math.abs(inkPx() - thin) < thin * 0.1);
     document.querySelector('[data-act="settings"]').click(); await sleep(300); lw(50); $('btnSettingsSave').click(); await sleep(300);
     ok('…50 % is kept for this device, thinner strokes', localStorage.getItem('my-handwriting-padline') === '50' && inkPx() < thin * 0.8 && !('padLine' in H.state().settings));
+    {   // the small sample pictures below the writing area show the same line width
+      const thumbInk = () => { const cv = document.querySelector('#samples canvas'); if (!cv) return -1; const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 80 && d[i + 2] > 100 && d[i + 1] < 90) n++; return n; };
+      const at50 = thumbInk(); document.querySelector('[data-act="settings"]').click(); await sleep(300); lw(300); await sleep(50); const at300 = thumbInk(); await closeAll(); const back = thumbInk();
+      ok('…the sample pictures show the line width too (live, back without saving)', at50 > 0 && at300 > at50 * 2 && Math.abs(back - at50) <= at50 * 0.1, at50 + ' → ' + at300 + ' → ' + back);
+    }
     {   // the same line width in documents (Write text) and for Claude (export), not only on the writing area
       const orig = Render.toSVG; let seen = null; Render.toSVG = function (pg, o) { seen = o; return orig(pg, o); };
       H.openWrite(); await sleep(400); $('wSvg').click(); await sleep(300); Render.toSVG = orig; await closeAll();

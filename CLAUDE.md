@@ -255,13 +255,14 @@ come from: command line > `settings.claude` of the exported file > `CLAUDE_DEFAU
     (redraw, new points, the first dot) AND since 1.7.1 the documents: every Render call of the write dialog
     and the setup preview passes `line: padLine` (render.js `penWidth` × `lineK`), the export writes
     `claude.line`, Python `--line-width` / `pen_width()` + "Strichstärke" in the settings line. Before 1.7.1
-    it changed only the writing area - users chose a thicker pen and their documents stayed thin. Samples
-    and thumbnails stay unchanged (a sample has no width).
+    it changed only the writing area - users chose a thicker pen and their documents stayed thin. Since 1.7.2
+    the sample pictures under the writing area (`renderSamples`) use it too (live while sliding, reset
+    with the dialog). Stored samples have no width - only how they are drawn changes.
     The slider previews through `padLinePreview` (a sample wave when the area is empty), reset by
     `closeModal('mSettings')` without Save.
 35. Versions: the commit "my-handwriting 1.6.1" still had 1.6.0 in app.js, sw.js and the skill, no CHANGELOG
     section and no tag/release - the help showed the wrong version. Bump all three + CHANGELOG + tag + release
-    together (docs/PUBLISHING.md → Later releases). Tags so far: v1.5.1, v1.7.0, v1.7.1.
+    together (docs/PUBLISHING.md → Later releases). Tags so far: v1.5.1, v1.7.0, v1.7.1, v1.7.2.
 36. The standard font looked like a filter: one shear for all font letters (gs.slant), plus a random
     rotation per letter that also moved the bottom. Real handwriting varies the slant per letter with
     the baseline fixed: now `Style` + habits + per-use slant (shear), rotation only ±0.5°. With few own
@@ -274,6 +275,7 @@ come from: command line > `settings.claude` of the exported file > `CLAUDE_DEFAU
     `user.js` sets `gfx.webrender.software` + `layers.acceleration.disabled`, and `-screenshot <file> <url>`.
 
 ## Status and next steps
+1.7.2 (2026-12-02): the sample pictures show the line width too (34).
 1.7.1 (2026-12-02): the line width setting reaches documents and Claude (34).
 1.7.0 (2026-12-02): the standard handwriting adapts to the own letters (`Style`, 36): slant + spread, width,
 x-height, ascenders, descenders, digits; lasting habits per letter, rounder corners; own capital for c o s v w
@@ -298,5 +300,5 @@ time, start-fail message, PNG icons, README screenshot, Claude trademark note.
 everything, "Use in Claude" (skill ZIP built in the browser + copy-paste messages), `--profile`.
 1.0.0 (2026-11-17): 6 languages, wizard with Claude settings, standard handwriting, Markdown, skill
 install/package/info, pen hover/palm handling, own characters in the overview.
-Published 2026-11-21: GitHub (public) + Pages + release v1.5.1; tags v1.7.0 + v1.7.1 on 2026-12-02 (the release page covers 1.6.0-1.7.1). Real Android phone, iPhone and iPad tested by the
+Published 2026-11-21: GitHub (public) + Pages + release v1.5.1; tags v1.7.0, v1.7.1, v1.7.2 on 2026-12-02; releases 1.7.1 (covers 1.6.0-1.7.1) and 1.7.2. Real Android phone, iPhone and iPad tested by the
 owner (2026-11-23, everything works). Open: pen laptop with S Pen, Safari storage (7-day rule). Ideas: docs/CONCEPT.md → "Ideas for later".
