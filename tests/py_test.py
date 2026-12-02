@@ -174,7 +174,7 @@ except ImportError:
 code, out, err = run("render", "--glyphs", cpath, "--text", "Hi", "--out", os.path.join(tmp, "c4.pdf"), "--irregularity", "150")
 ok(code != 0 and "irregularity" in err, "--irregularity above 100 is refused")
 code, out, err = run("render", "--glyphs", fx, "--text", "Hi", "--out", os.path.join(tmp, "c5.pdf"), "--json")
-ok(json.loads(out)["settings_line"].startswith("Settings: Size: 6 mm · Paper: Lined · Format: A4 · Colour: Blue · Alignment: Left · Irregularity: 50 %"),
+ok(json.loads(out)["settings_line"].startswith("Settings: Size: 6 mm · Paper: Lined · Format: A4 · Colour: Black · Alignment: Left · Irregularity: 50 %"),
    "settings line without app settings: English defaults")
 # the settings line uses exactly the words of the app (js/lang/<code>.js)
 for code_, labels in hs.SETTING_LABELS.items():
@@ -216,6 +216,49 @@ _gs = hs.GlyphSet(_kfile, 0, 0.0)
 _ts = hs.Typesetter(_gs, hs.random.Random(1), 0.0)
 _a, _b = _ts.glyph_box("B"), _ts.glyph_box("B")
 ok(hs.kern_offset(_a, _b, 0.15, 1.0) >= _a.w + 0.14, "kerning: no overlap with a straight stem (BB): %.3f vs %.3f" % (hs.kern_offset(_a, _b, 0.15, 1.0), _a.w + 0.15))
+
+# the standard handwriting adapts to the writer (Style) and is not bent the same way everywhere
+def _line(x0, y0, x1, y1):
+    return [round(v) for i in range(11) for v in (x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10)]
+_lean = {"l": [{"id": "l1", "strokes": [_line(100, 0, 300, 800)]}],
+         "H": [{"id": "a", "strokes": [_line(100, 0, 350, 1000), _line(600, 0, 850, 1000), _line(160, 500, 760, 500)]}],
+         "a": [{"id": "a", "strokes": [_line(100, 0, 220, 480), _line(220, 480, 420, 480), _line(420, 480, 300, 0)]}],
+         "p": [{"id": "a", "strokes": [_line(100, -400, 300, 450), _line(300, 450, 500, 300)]}],
+         "n": [{"id": "a", "strokes": [_line(100, 0, 220, 480), _line(220, 480, 900, 480), _line(900, 480, 780, 0)]}]}
+_sfile = os.path.join(tmp, "lean.json")
+json.dump({"format": "my-handwriting-glyphs", "version": 1, "metrics": {"scale": 1000}, "glyphs": _lean}, open(_sfile, "w"))
+_font = hs.load_font()
+_st = hs.Style(hs.GlyphSet(_sfile), _font)
+ok(0.12 < _st.slant < 0.3 and abs(_st.xh - 0.48) < 0.03 and abs(_st.asc - 0.8) < 0.03 and abs(_st.desc + 0.4) < 0.03,
+   "style: slant %.3f, x-height %.2f, ascender %.2f, descender %.2f" % (_st.slant, _st.xh, _st.asc, _st.desc))
+_ts = hs.Typesetter(hs.GlyphSet(_sfile), hs.random.Random(5), 0.0, font=_font)
+_bx, _bk = _ts.font_box("x"), _ts.font_box("k")
+ok(abs(_bx.ymax - 0.48) < 0.06 and abs(_bk.ymax - 0.8) < 0.07, "font letters in the writer's heights: x %.2f, k %.2f" % (_bx.ymax, _bk.ymax))
+_ts2 = hs.Typesetter(_gs, hs.random.Random(3), 1.0, font=_font)
+_sl = [hs.slant_of(_ts2.font_box(c).ink) for c in "nmhuHNLITE"]
+ok(max(_sl) - min(_sl) > 0.06, "standard letters lean differently: %s" % " ".join("%.2f" % v for v in _sl))
+ok(hs.hash32("ab:ł") == 3068461270 and hs.hash32("😀") == 3409036472, "hash32 (same value as in the web app)")
+ok(_ts2.plan("o")[0] == "f", "o from the font without an own O")
+_ofile = os.path.join(tmp, "caps.json")
+json.dump({"format": "my-handwriting-glyphs", "version": 1, "metrics": {"scale": 1000}, "glyphs": {"O": _lean["l"]}}, open(_ofile, "w"))
+ok(hs.Typesetter(hs.GlyphSet(_ofile), hs.random.Random(1), font=_font).plan("o")[0] == "t", "o from the own O even with the font")
+_lfile = os.path.join(tmp, "lows.json")
+json.dump({"format": "my-handwriting-glyphs", "version": 1, "metrics": {"scale": 1000},
+           "glyphs": {"s": [{"id": "a", "strokes": [_line(100, 0, 400, 560)]}], "o": [{"id": "b", "strokes": [_line(100, 0, 100, 560)]}]}}, open(_lfile, "w"))
+_tl = hs.Typesetter(hs.GlyphSet(_lfile), hs.random.Random(2), 0.0, font=_font)
+_bS, _bH = _tl.box_for(_tl.plan("S")), _tl.box_for(_tl.plan("H"))
+ok(_tl.plan("S")[0] == "t" and abs(_bS.ymax - _bH.ymax) < 0.08, "S from the own s as tall as the font H (%.2f vs %.2f)" % (_bS.ymax, _bH.ymax))
+try:   # the same Style in the web app and in Python (sample file + the synthetic fixture)
+    for _f in (_sfile, fx):
+        js = (node("const R=require(process.argv[1]),F=require(process.argv[2]),d=JSON.parse(require('fs').readFileSync(process.argv[3],'utf8'));"
+                             "const s=new R.Style(new R.GlyphSet(d.glyphs,(d.metrics||{}).scale||1000),new R.FontSet(F));"
+                             "console.log(JSON.stringify([s.slant,s.sd,s.wide,s.xh,s.asc,s.desc,s.dig,s.seed,s.n]))",
+                             os.path.join(ROOT, "js", "render.js"), os.path.join(ROOT, "js", "fallback-font.js"), _f))
+        s = hs.Style(hs.GlyphSet(_f), _font)
+        py = [s.slant, s.sd, s.wide, s.xh, s.asc, s.desc, s.dig, s.seed, s.n]
+        ok(all(abs(a - b) < 1e-6 for a, b in zip(js, py)), "style identical in js/ and Python (%s): %s vs %s" % (os.path.basename(_f), js, py))
+except (OSError, subprocess.CalledProcessError) as e:
+    print("note: node not available, style comparison skipped (%s)" % e)
 
 # 5. info (what the skill reads first)
 code, out, err = run("info", "--glyphs", cpath)

@@ -25,8 +25,8 @@ Special text
   [[3/4]]          a real fraction (numerator over denominator)
   [[pagebreak]]    a new page
   with --markdown: "# " heading, "## " smaller heading, "- " list, "1. " numbered list, "---" line
-  Characters without samples are written in a neat standard handwriting (Hershey font, adapted
-  to your size and slant); --no-font shows red boxes instead.
+  Characters without samples are written in a standard handwriting (Hershey font) that adapts to
+  the letters you wrote (size, slant, width, x-height, ascenders); --no-font shows red boxes instead.
 
 Only the Python standard library. PNG additionally needs Pillow (pip install pillow).
 """
@@ -43,7 +43,7 @@ import sys
 import unicodedata
 import zlib
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 FORMAT = "my-handwriting-glyphs"
 LEGACY_FORMATS = ("handschrift-glyphs",)       # name of the format before the project was renamed
 SUPPORTED_FORMAT_VERSIONS = (1,)
@@ -267,12 +267,13 @@ def median(vals):
 #  Loading data
 # --------------------------------------------------------------------------- #
 class Sample:
-    __slots__ = ("char", "index", "sid", "strokes", "bbox", "suspect", "adj_scale", "adj_dy")
+    __slots__ = ("char", "index", "sid", "strokes", "bbox", "suspect", "adj_scale", "adj_dy", "created")
 
-    def __init__(self, char, index, sid, strokes):
+    def __init__(self, char, index, sid, strokes, created=0.0):
         self.char = char
         self.index = index
         self.sid = sid
+        self.created = created
         self.strokes = strokes
         self.bbox = bbox_of(strokes)
         self.suspect = []
@@ -372,8 +373,8 @@ class GlyphSet:
                     dropped += 1
                     continue
                 lst = self.samples.setdefault(key, [])
-                sid = str(s.get("id", "")) if isinstance(s, dict) else ""
-                lst.append(Sample(key, len(lst) + 1, sid, strokes))
+                sid = _js_str(s.get("id")) if isinstance(s, dict) else ""
+                lst.append(Sample(key, len(lst) + 1, sid, strokes, _num(s.get("created"))))
         if dropped:
             self.warnings.append(L("%d beschädigte/leere Proben wurden übersprungen.", "%d damaged/empty samples were skipped.") % dropped)
         if not self.samples:
@@ -486,14 +487,210 @@ class FontSet:
             for st in g.get("s", []):
                 pts = [(st[i] / sc, st[i + 1] / sc) for i in range(0, len(st) - 1, 2)]
                 if len(pts) >= 2:
-                    pts = smooth(resample(pts, RESAMPLE_STEP), 1)
+                    # rounder corners than the drawn vector font (a pen does not turn on the spot)
+                    pts = smooth(resample(pts, RESAMPLE_STEP), FONT_SMOOTH)
                 if pts:
                     strokes.append(pts)
             if strokes:
                 self.glyphs[ch] = strokes
+        p = bbox_of(self.glyphs["p"])[2] if "p" in self.glyphs else 0.0
+        self.desc = p if p < -0.1 else -0.333   # descender of the font (lowest point of p)
+        self._info = {}
 
     def has(self, ch):
         return ch in self.glyphs
+
+    def info(self, ch):
+        """Size and slant of a font letter (cached; compared with the writer's own letters)."""
+        if ch not in self.glyphs:
+            return None
+        if ch not in self._info:
+            bb = bbox_of(self.glyphs[ch])
+            self._info[ch] = (bb[1] - bb[0], bb[3] - bb[2], slant_of(self.glyphs[ch]))
+        return self._info[ch]
+
+
+# --------------------------------------------------------------------------- #
+#  Style of the handwriting (adapts the standard font)
+# --------------------------------------------------------------------------- #
+# Learned from the writer's own samples - a few letters are enough: the slant and how much it changes
+# from letter to letter, the letter width, x-height, ascender and descender length, digit height.
+# Every standard letter also gets a lasting habit of its own (seeded per handwriting and character:
+# a little wider, more upright, a slightly different curve), so the font letters are not all bent the
+# same way like a filter. Same rules as Style in js/render.js.
+FONT_SMOOTH = 4
+STYLE_SLANT, STYLE_SD = 0.03, 0.05
+ASC, DESC, LOWS = "bdhkl", "gjpqy", "xoacenmuvwzrs"
+# small letters that are only a smaller capital: the writer's own capital beats the font (and back)
+CASE_SAME = "cosvwxz"
+
+
+def _js_str(v):
+    """An id as JavaScript's String() writes it (None -> "", 1.0 -> "1")."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def _num(v):
+    try:
+        v = float(v)
+        return v if math.isfinite(v) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def hash32(s):
+    """FNV-1a over UTF-16 code units (same as hash32 in js/render.js)."""
+    h = 2166136261
+    b = s.encode("utf-16-le", "surrogatepass")
+    for i in range(0, len(b), 2):
+        h ^= b[i] | (b[i + 1] << 8)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def _js_order(k):
+    return k.encode("utf-16-be", "surrogatepass")   # sort like JavaScript (UTF-16 code units)
+
+
+def slant_of(strokes):
+    """Slant of the near-vertical parts (dx/dy, + = top to the right): median weighted by height;
+    None if the letter has too little of them (o, s and A count too: their two sides balance out)."""
+    vals, tot = [], 0.0
+    for st in strokes:
+        for (x0, y0), (x1, y1) in zip(st, st[1:]):
+            dx, dy = x1 - x0, y1 - y0
+            w = abs(dy)
+            if w < 1e-4 or abs(dx / dy) > 0.7:
+                continue
+            vals.append((dx / dy, w))
+            tot += w
+    if tot < 0.25:
+        return None
+    vals.sort(key=lambda v: v[0])
+    acc = 0.0
+    for r, w in vals:
+        acc += w
+        if acc >= tot / 2:
+            return r
+    return vals[-1][0]
+
+
+def lean(vals, usual, k):
+    """What a few measurements say, pulled towards the usual value (k = weight of the usual value)."""
+    return (median(vals) * len(vals) + usual * k) / (len(vals) + k) if vals else usual
+
+
+class Style:
+    def __init__(self, gs, font):
+        per, wide, asc, desc, dig, lows = [], [], [], [], [], []
+        keys = sorted(gs.samples, key=_js_order)
+        for ch in keys:
+            if len(ch) != 1:
+                continue
+            lst, fi, sl = gs.usable(ch), font.info(ch), []
+            for s in lst:
+                r = slant_of(s.strokes)
+                if r is not None:
+                    sl.append(r)
+                if ch in ASC: asc.append(s.bbox[3])
+                if ch in DESC: desc.append(s.bbox[2])
+                if ch in LOWS: lows.append(s.bbox[3])
+                if ch in "0123456789": dig.append(s.bbox[3])
+            r0 = median(sl) if sl else None
+            if r0 is not None:
+                per.append(r0 - (fi[2] if fi and fi[2] is not None else 0.0))
+            # width: the upright shape (slant taken out) against the font letter of the same character
+            if fi and ch.isalnum() and fi[1] > 0.3 and fi[0] / fi[1] > 0.3:
+                ws = []
+                for s in lst:
+                    b = bbox_of([[(x - (r0 or 0.0) * y, y) for x, y in st] for st in s.strokes])
+                    if b[3] - b[2] > 0.15:
+                        ws.append(((b[1] - b[0]) / (b[3] - b[2])) / (fi[0] / fi[1]))
+                if ws:
+                    wide.append(median(ws))
+        cap = gs.cap
+        xh = clamp(median(lows), 0.4 * cap, 0.85 * cap) if lows else gs.xh_ratio * cap
+        self.n = len(per)
+        self.slant = clamp(lean(per, STYLE_SLANT, 1), -0.35, 0.35)
+        mid = median(per)
+        sd = 1.4826 * median([abs(v - mid) for v in per]) if len(per) >= 2 else STYLE_SD
+        self.sd = clamp((sd * len(per) + STYLE_SD * 2) / (len(per) + 2), 0.03, 0.12)
+        self.wide = clamp(lean(wide, 1.0, 1), 0.75, 1.35)
+        self.cap, self.xh = cap, xh
+        self.asc = clamp(median(asc), xh + 0.15, 1.5 * cap) if asc else max(xh + 0.2, 0.95 * cap)
+        self.desc = clamp(median(desc), -0.8 * cap, -0.1) if desc else -0.5 * xh
+        self.dig = clamp(median(dig), 0.6 * cap, 1.3 * cap) if dig else cap
+        # the habits stay the same while samples are added: seed = the oldest sample (then the smallest id)
+        old, old_key = None, ""
+        for k in keys:
+            for s in gs.samples[k]:
+                if old is None or s.created < old.created or (s.created == old.created and _js_order(s.sid) < _js_order(old.sid)):
+                    old, old_key = s, k
+        self.seed = hash32(old.sid or old_key) if old else 0x2545F491
+        self.habits, self.bases = {}, {}
+
+    def habit(self, ch):
+        """The lasting habit of one standard letter in this handwriting."""
+        if ch not in self.habits:
+            r = random.Random(hash32("%d:%s" % (self.seed, ch)))
+            self.habits[ch] = {"w": 1.0 + gauss(r, 0.05), "s": gauss(r, self.sd * 0.8), "dy": gauss(r, 0.008),
+                               "A": 0.012 * r.uniform(0.5, 1.2),
+                               "wp": (r.uniform(0, 6.28), r.uniform(0, 6.28), r.uniform(3, 6), r.uniform(3, 6)),
+                               "e": [gauss(r, 0.012) for _ in range(4)]}
+        return self.habits[ch]
+
+
+def _style_base(st, ch, strokes):
+    """The font letter bent by its lasting habit (font units, cached: the same on every use)."""
+    if ch not in st.bases:
+        hb = st.habit(ch)
+        st.bases[ch] = [[bend(x, y, hb["wp"], hb["A"]) for x, y in s] for s in strokes]
+    return st.bases[ch]
+
+
+def style_for(gs, font):
+    if getattr(gs, "_style", None) is None or gs._style_font is not font:
+        gs._style, gs._style_font = Style(gs, font), font
+    return gs._style
+
+
+def bend(x, y, w, A):
+    """A slow, smooth bend of the whole letter (not noise): w = (phase x, phase y, freq y, freq x)."""
+    return (x + A * math.sin(w[0] + y * w[2] + x * 2.1), y + A * math.sin(w[1] + x * w[3] + y * 1.7))
+
+
+def stroke_ends(st, a, b):
+    """A stroke starts or ends a little earlier or later (a > 0 longer, a < 0 shorter): joins no longer meet exactly."""
+    n = sum(math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(st, st[1:]))
+    if n < 0.15:
+        return st
+    return _move_start(_move_start(st, max(a, -0.15 * n))[::-1], max(b, -0.15 * n))[::-1]
+
+
+def _move_start(st, a):
+    (px, py), (qx, qy) = st[0], st[1]
+    if a > 0:
+        s = math.hypot(px - qx, py - qy) or 1.0
+        return [(px + (px - qx) / s * a, py + (py - qy) / s * a)] + list(st)
+    a = -a
+    for i in range(1, len(st)):
+        (x0, y0), (x1, y1) = st[i - 1], st[i]
+        s = math.hypot(x1 - x0, y1 - y0)
+        if s >= a:
+            t = a / s if s else 0.0
+            return [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)] + list(st[i:])
+        a -= s
+    return st
 
 
 _FONT = None
@@ -589,6 +786,7 @@ class Typesetter:
     def __init__(self, gs, rng, variation=1.0, tracking=0.15, word_space=0.55, kerning=1.0, font=None, realism=False):
         self.gs = gs
         self.font = font
+        self.style = style_for(gs, font) if font else None
         self.real = bool(realism)
         self.font_chars = {}
         self.rng = rng
@@ -677,14 +875,17 @@ class Typesetter:
                 return ("accent", base, marks)
         if not own and font and font.has(ch):
             return ("f", ch)
-        # a scaled capital for a small letter (or the other way round) - only without the font
-        if not font and ch.isalpha() and len(ch) == 1:
+        # a scaled capital for a small letter (or the other way round) - without the font, or for letters
+        # whose small form is only a smaller capital (o O, s S ...): the writer's own shape beats the font
+        if ch.isalpha() and len(ch) == 1 and (not font or ch.lower() in CASE_SAME):
+            # with the font: heights from the style, so the swapped letter matches the font letters beside it
+            xr = self.style.xh / self.style.cap if font else gs.xh_ratio
             if ch.islower() and len(ch.upper()) == 1 and gs.has(ch.upper()):
                 self.used_fallbacks[ch] = ch.upper() + L(" (verkleinert)", " (scaled down)")
-                return ("t", ("g", ch.upper()), gs.xh_ratio, 0.0)
+                return ("t", ("g", ch.upper()), xr, 0.0)
             if ch.isupper() and len(ch.lower()) == 1 and gs.has(ch.lower()):
                 self.used_fallbacks[ch] = ch.lower() + L(" (vergrößert)", " (scaled up)")
-                return ("t", ("g", ch.lower()), min(1.6, 1.0 / gs.xh_ratio), 0.0)
+                return ("t", ("g", ch.lower()), min(2.2 if font else 1.6, 1.0 / xr), 0.0)
         return ("missing", ch)
 
     # ---- building boxes ----
@@ -749,26 +950,41 @@ class Typesetter:
         return out
 
     def font_box(self, ch):
-        """A character from the standard-handwriting font, fitted to this handwriting (size,
-        x-height, slant) and varied like a real sample so that it does not look printed."""
-        gs, v, rng = self.gs, self.var, self.rng
-        k = gs.cap
-        if ch.islower():
-            k *= max(0.8, min(1.08, gs.xh_ratio / self.font.xh))
-        sc = 1.0 + gauss(rng, 0.03 * v)
-        rot = math.radians(gauss(rng, 1.2 * v))
-        dy = gauss(rng, 0.012 * v)
-        cr, sr = math.cos(rot), math.sin(rot)
-        sl, amp, ph, rcy = gs.slant, 0.007 * v, rng.uniform(0, 6.28), 0.45
+        """A character from the standard-handwriting font, fitted to this handwriting (Style: heights,
+        width, slant and its spread), with the letter's own habit, and varied like a real sample on every use."""
+        st, F, v, rng = self.style, self.font, self.var, self.rng
+        hb, fx = st.habit(ch), F.xh
+        low, digit = ch.islower(), ch in "0123456789"
+        # heights: small letters in three zones (descender, x-height, ascender), the rest by cap height
+        ky = st.dig if digit else st.cap
+        kx = (st.xh / fx if low else ky) * st.wide * hb["w"]
+
+        def vy(y):
+            if not low:
+                return y * ky
+            if y < 0:
+                return y * st.desc / F.desc
+            if y <= fx:
+                return y * st.xh / fx
+            return st.xh + (y - fx) * (st.asc - st.xh) / (1 - fx)
+
+        sc = 1.0 + gauss(rng, 0.025 * v)
+        sl = st.slant + hb["s"] + gauss(rng, st.sd * 0.45 * v)
+        dy = hb["dy"] + gauss(rng, 0.012 * v)
+        rot = math.radians(gauss(rng, 0.5 * v))
+        cr, sr, rcy = math.cos(rot), math.sin(rot), 0.45
         rsx, rsh = self.real_shape()
+        A, w = 0.008 * v, (rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(3, 6), rng.uniform(3, 6))
         out = []
-        for st in self.font.glyphs[ch]:
+        for i, s in enumerate(_style_base(st, ch, F.glyphs[ch])):
+            if len(s) > 1:
+                s = stroke_ends(s, hb["e"][(2 * i) % 4] + gauss(rng, 0.01 * v), hb["e"][(2 * i + 1) % 4] + gauss(rng, 0.01 * v))
             nst = []
-            for px, py in st:
-                y = py * k * sc
-                x = px * k * sc * rsx + (sl + rsh) * y
-                x += amp * math.sin(ph + y * 9)
-                y += amp * math.sin(ph * 1.3 + x * 9)
+            for px, py in s:
+                x, y = px * kx * sc, vy(py) * sc
+                if A:
+                    x, y = bend(x, y, w, A)
+                x = x * rsx + (sl + rsh) * y
                 yr = y - rcy
                 nst.append((x * cr - yr * sr, rcy + x * sr + yr * cr + dy))
             out.append(nst)
@@ -1113,7 +1329,7 @@ MIN_EDGE = 1.5  # mm: smallest margin of a fixed page (A4, A5, Letter) - it cann
 
 
 def parse_color(c):
-    c = (c or "blue").strip().lower()
+    c = (c or "black").strip().lower()
     c = INK_COLORS.get(c, c)
     m = re.fullmatch(r"#?([0-9a-f]{6}|[0-9a-f]{3})", c)
     if not m:
@@ -1555,7 +1771,7 @@ def write_png(path, pages, color, pen, transparent=False, dpi=200):
 # --------------------------------------------------------------------------- #
 #  Commands
 # --------------------------------------------------------------------------- #
-CLAUDE_DEFAULTS = {"lang": None, "paper": "lined", "size": 6.0, "color": "blue", "page": "a4", "fallback": "font", "realism": True,
+CLAUDE_DEFAULTS = {"lang": None, "paper": "lined", "size": 6.0, "color": "black", "page": "a4", "fallback": "font", "realism": True,
                    "align": "left", "variation": 1.0}
 
 # Labels of the settings line Claude shows before its answer - the exact words of the app
@@ -2157,8 +2373,8 @@ def build_parser():
     r.add_argument("--line-height", type=float, help=L("Zeilenabstand als Vielfaches der Größe (Standard 2.0)", "Line spacing as a multiple of the size (default 2.0)"))
     r.add_argument("--line-spacing", type=float, help=L("Zeilenabstand direkt in mm (z. B. 8 für liniertes Papier)", "Line spacing in mm (e.g. 8 for lined paper)"))
     r.add_argument("--pen", type=float, help=L("Stiftbreite in mm (Standard: 7,5 %% der Größe, mind. 0,25)", "Pen width in mm (default: 7.5 %% of the size, at least 0.25)"))
-    r.add_argument("--color", help=L("Tintenfarbe: blue, black, royal, red, green, pencil oder #RRGGBB (Standard aus der App)",
-                                     "Ink colour: blue, black, royal, red, green, pencil or #RRGGBB (default: from the app)"))
+    r.add_argument("--color", help=L("Tintenfarbe: black, blue, royal, pencil, red, green oder #RRGGBB (Standard aus der App)",
+                                     "Ink colour: black, blue, royal, pencil, red, green or #RRGGBB (default: from the app)"))
     r.add_argument("--paper", choices=["blank", "lined", "grid"], help=L("Papier: blank, lined (liniert), grid (kariert); Standard aus der App",
                                                                          "Paper: blank, lined, grid (squared); default: from the app"))
     r.add_argument("--align", choices=["left", "center", "right"], help=L("Ausrichtung (Standard aus der App, sonst left)", "Alignment (default: from the app, else left)"))

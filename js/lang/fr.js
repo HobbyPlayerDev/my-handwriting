@@ -231,7 +231,7 @@ I18N.add('fr', 'Français', {
   'wiz.scriptsText': 'Leurs lettres spéciales (ä ß, é ç, ñ ¿, ł ż …) sont ajoutées. L’anglais n’en a pas besoin.',
   'wiz.practiceTitle': 'Entraînement',
   'set.fallbackOn': 'Compléter les caractères manquants avec une écriture standard',
-  'set.fallbackHint': 'Les caractères que vous n’avez pas encore écrits apparaissent dans une écriture simple et soignée, adaptée à votre taille et à votre inclinaison. Désactivé : des cases rouges.',
+  'set.fallbackHint': 'Les caractères que vous n’avez pas encore écrits apparaissent dans une écriture simple et soignée, qui s’adapte aux lettres que vous avez écrites (taille, inclinaison, largeur). Désactivé : des cases rouges.',
   'write.fallbackOn': 'Compléter les caractères manquants (écriture standard)',
   'write.markdown': 'Mise en forme (# titre, - liste)',
   'write.fontUsed': 'En écriture standard : {c}',

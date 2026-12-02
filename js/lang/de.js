@@ -231,7 +231,7 @@ I18N.add('de', 'Deutsch', {
   'wiz.scriptsText': 'Ihre Sonderbuchstaben (ä ß, é ç, ñ ¿, ł ż …) kommen dazu. Englisch braucht keine.',
   'wiz.practiceTitle': 'Üben',
   'set.fallbackOn': 'Fehlende Zeichen mit Standard-Handschrift ergänzen',
-  'set.fallbackHint': 'Zeichen, die du noch nicht geschrieben hast, erscheinen in einer sauberen, schlichten Handschrift – passend zu deiner Größe und Neigung. Aus: rote Kästchen.',
+  'set.fallbackHint': 'Zeichen, die du noch nicht geschrieben hast, erscheinen in einer sauberen, schlichten Handschrift – sie passt sich deinen geschriebenen Buchstaben an (Größe, Neigung, Breite). Aus: rote Kästchen.',
   'write.fallbackOn': 'Fehlende Zeichen ergänzen (Standard-Handschrift)',
   'write.markdown': 'Formatierung (# Überschrift, - Liste)',
   'write.fontUsed': 'In Standard-Handschrift: {c}',

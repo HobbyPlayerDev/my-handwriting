@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.7.0 - 2026-12-02
+- **The standard handwriting adapts to you:** characters you have not written yet now take on the
+  style of the letters you did write – even from just a few: slant, how much the slant changes from
+  letter to letter, letter width, x-height, ascenders (b d h k l), descenders (g j p q y) and digit
+  height. The more letters you write, the closer it gets.
+- **No more "filter look":** the standard letters no longer all lean the same way. Every letter has its
+  own small, lasting habits in your handwriting (a little wider, more upright, a slightly different
+  curve, strokes that start or end a little early or late) and changes a little on every use. Corners
+  are rounder, like a pen. Without any own letters it is a natural, mostly upright hand.
+- **Your own shapes first:** for c, o, s, v, w, x, z your own capital (made smaller) is used before the
+  standard handwriting – and the other way round.
+- **Black is the new default ink colour** for new handwritings and for Claude when the file has no
+  colour. Existing settings are kept – to switch: Settings → Documents → Colour.
+- The same rules in the app and in the Claude skill (checked by the tests).
+
+## 1.6.1 - 2026-11-23
+- **Fixed:** on fixed pages (A4, A5, Letter) a margin of 0 let a full line run into the right edge –
+  now at least 1.5 mm stays free on every side.
+
 ## 1.6.0 - 2026-11-23
 - **Nothing is cut off at the edge any more:** slant, tremor and pen width can carry a stroke a little
   past the writing line. With no margin (`--margin 0`, e.g. when Claude wrote single digits for a

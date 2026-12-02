@@ -101,7 +101,7 @@ Claude can write whole documents in your handwriting with the skill **`/my-handw
 Claude first lists the settings it uses – the same as in the app – then answers as usual, in the
 language you chose in the app:
 
-> Settings: Size: 6 mm · Paper: Lined · Format: A4 · Colour: Blue · Alignment: Left ·
+> Settings: Size: 6 mm · Paper: Lined · Format: A4 · Colour: Black · Alignment: Left ·
 > Irregularity: 50 % · Make it look real: on · Fill in missing characters: on
 
 The defaults come from **Settings → Documents** in the app. Ask for anything else in the chat
@@ -145,7 +145,8 @@ the skill folder, newest export in Downloads). All options: `render --help`. Det
 - 🖊️ **Made for pens:** S Pen, Surface Pen, Apple Pencil – a resting hand is ignored, the eraser end wipes.
 - 🌍 **6 languages:** English, Deutsch, Français, Español, Italiano, Polski – with all special letters.
 - 🧩 **No gaps:** missing characters are built from your letters (é = e + accent) or drawn in a neat
-  standard handwriting that matches your size and slant.
+  standard handwriting that adapts to the letters you already wrote (size, slant, width, x-height) –
+  every letter with its own small habits, not one filter for all.
 - 🎲 **Looks real:** several samples per character are mixed, with a gentle tremor, stretch and pen pressure.
 
 ## 💡 Good to know

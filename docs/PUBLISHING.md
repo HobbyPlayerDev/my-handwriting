@@ -1,6 +1,6 @@
 # Publishing on GitHub
 
-## Check before every release (as of 2026-11-23, version 1.6.0)
+## Check before every release (as of 2026-12-02, version 1.7.0)
 
 | Question | Result |
 |---|---|
@@ -40,9 +40,13 @@ handwriting) and `__pycache__/`. If you must upload on the website, delete `out/
 ## Later releases
 
 1. Bump together: `APP_VERSION` in `js/app.js`, `VERSION` in `skill/my-handwriting/scripts/my_handwriting.py`,
-   `VERSION` (cache name) in `sw.js`; run `python tools/build_skill_bundle.py`.
+   `VERSION` (cache name) in `sw.js`; run `python tools/build_skill_bundle.py`. Every commit called
+   "my-handwriting X.Y.Z" must carry that number in all three places (1.6.1 was committed with 1.6.0
+   inside) - check: `grep -rn "1\.[0-9]\.[0-9]" js/app.js sw.js skill/my-handwriting/scripts/my_handwriting.py`.
 2. New `CHANGELOG.md` section; run all tests (README → Development).
-3. Commit, push, new release `vX.Y.Z` with the changelog text. GitHub Pages updates by itself; the
-   service worker loads the new version on the next visit (network first).
+3. Commit (message "my-handwriting X.Y.Z"), push, tag `vX.Y.Z` on that commit, release titled
+   "My Handwriting X.Y.Z" with the changelog text of every version since the last release.
+   GitHub Pages updates by itself; the service worker loads the new version on the next visit
+   (network first).
 
 Public numbering started at 1.0.0 (the earlier private "Handschrift" 1.0/2.0 are not counted).

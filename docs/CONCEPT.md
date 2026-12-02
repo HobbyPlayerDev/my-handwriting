@@ -65,7 +65,7 @@ are synced to Claude Code. Developers can still install locally with `my_handwri
   "metrics": { "scale": 1000, "cap": 1, "xheight": 0.6, "baseline": 0, "descender": -0.4,
                "boxTop": 1.45, "boxBottom": -0.6, "boxWidth": 2.2, "penWidth": 0.05 },
   "settings": { "target": 10, "custom": "π✓", "scripts": ["en", "de"], "lang": "de",
-                "claude": { "lang": "de", "paper": "lined", "size": 6, "color": "blue", "page": "a4", "fallback": "font",
+                "claude": { "lang": "de", "paper": "lined", "size": 6, "color": "black", "page": "a4", "fallback": "font",
                             "realism": true, "align": "left", "variation": 1 } },
   "glyphs": { "A": [ { "id": "…uuid…", "created": 1763390000000, "dev": "pen",
                        "strokes": [[x, y, x, y, …], …] } ] } }
@@ -91,10 +91,17 @@ are synced to Claude Code. Developers can still install locally with `my_handwri
    - pass 2, if something is still missing: the character from the standard handwriting, or a
      composition with standard-handwriting parts. Approximations such as € → "EUR" or ß → "ss" are
      only used without the standard handwriting (`APPROX`).
-   - The standard handwriting is scaled to the writer's capital height and x-height, sheared to their
-     slant (measured from long vertical strokes) and varied like a sample. Without it (setting off,
-     `--no-font`) missing characters become red boxes; a scaled capital then stands in for a missing
-     small letter.
+   - The standard handwriting adapts to the writer (`Style`, same in JS and Python, checked by py_test):
+     from every own letter the slant of its near-vertical parts (compared with the same font letter),
+     its width, and the heights of x-height, ascenders (b d h k l), descenders (g j p q y) and digits.
+     A few letters are enough; they are pulled towards usual values (`lean`) until there are more.
+     Small letters are mapped in three zones (descender / x-height / ascender). Every font letter has a
+     lasting habit per handwriting (seeded by the first sample's id + the character: width, extra
+     slant, a slow bend, stroke ends a little longer or shorter) plus a new small variation on every
+     use - so the letters do not all lean the same way like a filter. Corners are rounded
+     (`FONT_SMOOTH`). Small letters that are only a smaller capital (`CASE_SAME` = c o s v w x z) use
+     the writer's own capital before the font. Without the font (setting off, `--no-font`) missing
+     characters become red boxes; a scaled capital then stands in for any missing small letter.
 7. Markdown (optional): `#`/`##`/`###` headings (bigger, level 1 underlined with the own hyphen),
    `-`/`*`/`+` and `1.`/`a)` lists with hanging indent, `>` indent, `---` hand-drawn rule; `**`, `__`
    and backticks are removed. `[[pagebreak]]` always starts a new page, `[[a/b]]` is a fraction.
@@ -124,7 +131,8 @@ are synced to Claude Code. Developers can still install locally with `my_handwri
 - Joined-up cursive is not joined: letters stand alone (print letters look most real).
 - Samples are only stored in the browser → without export they can get lost.
 - Not yet checked on real devices: iPad/iPhone (Safari), Android tablets, Surface/Galaxy Book with pen.
-- The standard handwriting is neat and upright-ish; it fits size and slant, but not the personal style.
+- The standard handwriting adapts its size, proportions, slant and spread, but its letter shapes stay
+  those of a simple print hand (the more own letters, the less of it is needed).
 - Multi-page PNG = several downloads.
 
 ## Ideas for later
@@ -132,4 +140,4 @@ are synced to Claude Code. Developers can still install locally with `my_handwri
 - Pen pressure as stroke width.
 - Font export (OTF with alternates) for Word & co. - big effort.
 - Several handwriting profiles ("neat" and "quick").
-- Learn the standard handwriting's style from the user's letters (stroke endings, roundness).
+- Learn even more of the style from the user's letters (stroke endings, roundness, loops).

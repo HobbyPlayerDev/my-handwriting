@@ -231,7 +231,7 @@ I18N.add('en', 'English', {
   'wiz.scriptsText': 'Their special letters (ä ß, é ç, ñ ¿, ł ż …) are added. English needs none.',
   'wiz.practiceTitle': 'Practice',
   'set.fallbackOn': 'Fill in missing characters with a standard handwriting',
-  'set.fallbackHint': 'Characters you have not written yet appear in a neat, simple handwriting that matches your size and slant. Off: red boxes instead.',
+  'set.fallbackHint': 'Characters you have not written yet appear in a neat, simple handwriting that adapts to the letters you wrote (size, slant, width). Off: red boxes instead.',
   'write.fallbackOn': 'Fill in missing characters (standard handwriting)',
   'write.markdown': 'Formatting (# heading, - list)',
   'write.fontUsed': 'In standard handwriting: {c}',

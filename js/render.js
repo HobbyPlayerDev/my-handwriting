@@ -158,7 +158,7 @@
         });
         if (!strokes.length) return;
         var bb = bboxOf(strokes);
-        lst.push({ id: s.id, strokes: strokes, bbox: bb, w: bb[1] - bb[0], h: bb[3] - bb[2], cy: (bb[2] + bb[3]) / 2,
+        lst.push({ id: s.id === undefined || s.id === null ? '' : String(s.id), created: isFinite(+s.created) ? +s.created : 0, strokes: strokes, bbox: bb, w: bb[1] - bb[0], h: bb[3] - bb[2], cy: (bb[2] + bb[3]) / 2,
                    suspect: [], adjScale: 1, adjDy: 0 });
       });
       if (lst.length) self.samples[key.normalize ? key.normalize('NFC') : key] = lst;
@@ -209,13 +209,22 @@
       (data.glyphs[k].s || []).forEach(function (st) {
         var pts = [];
         for (var i = 0; i + 1 < st.length; i += 2) pts.push([st[i] / sc, st[i + 1] / sc]);
-        if (pts.length >= 2) pts = smooth(resample(pts, RESAMPLE_STEP), 1);
+        // rounder corners than the drawn vector font (a pen does not turn on the spot)
+        if (pts.length >= 2) pts = smooth(resample(pts, RESAMPLE_STEP), FONT_SMOOTH);
         if (pts.length) strokes.push(pts);
       });
       if (strokes.length) self.glyphs[k] = { strokes: strokes };
     });
+    var p = this.glyphs.p ? bboxOf(this.glyphs.p.strokes)[2] : 0;
+    this.desc = p < -0.1 ? p : -0.333;   // descender of the font (lowest point of p)
   }
   FontSet.prototype.has = function (k) { return !!this.glyphs[k]; };
+  // size and slant of a font letter (cached; used to compare it with the writer's own letters)
+  FontSet.prototype.info = function (k) {
+    var g = this.glyphs[k]; if (!g) return null;
+    if (!g.info) { var bb = bboxOf(g.strokes); g.info = { w: bb[1] - bb[0], h: bb[3] - bb[2], slant: slantOf(g.strokes) }; }
+    return g.info;
+  };
   var fontCache = [];
   function fontSetFor(data) {
     if (!data) return null;
@@ -272,6 +281,121 @@
     return req > -Infinity ? Math.max(req, limit) : limit;
   }
 
+  /* ---------------- style of the handwriting (adapts the standard font) ----------------
+     Learned from the writer's own samples - a few letters are enough: the slant and how much it changes
+     from letter to letter, the letter width, x-height, ascender and descender length, digit height.
+     Every standard letter also gets a lasting habit of its own (seeded per handwriting and character:
+     a little wider, more upright, a slightly different curve), so the font letters are not all bent the
+     same way like a filter. Same rules as Style in my_handwriting.py. */
+  var FONT_SMOOTH = 4, STYLE_SLANT = 0.03, STYLE_SD = 0.05, ASC = 'bdhkl', DESC = 'gjpqy', LOWS = 'xoacenmuvwzrs';
+  // small letters that are only a smaller capital: the writer's own capital beats the font (and back)
+  var CASE_SAME = 'cosvwxz';
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function hash32(s) {   // FNV-1a over UTF-16 code units (same as hash32 in my_handwriting.py)
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  // slant of the near-vertical parts (dx/dy, + = top to the right): median weighted by height; null if
+  // the letter has too little of them (o, s and A count too: their two sides balance out)
+  function slantOf(strokes) {
+    var vals = [], tot = 0;
+    strokes.forEach(function (st) { for (var i = 1; i < st.length; i++) {
+      var dx = st[i][0] - st[i - 1][0], dy = st[i][1] - st[i - 1][1], w = Math.abs(dy);
+      if (w < 1e-4 || Math.abs(dx / dy) > 0.7) continue;
+      vals.push([dx / dy, w]); tot += w;
+    } });
+    if (tot < 0.25) return null;
+    vals.sort(function (a, b) { return a[0] - b[0]; });
+    for (var j = 0, acc = 0; j < vals.length; j++) { acc += vals[j][1]; if (acc >= tot / 2) return vals[j][0]; }
+    return vals[vals.length - 1][0];
+  }
+  // what a few measurements say, pulled towards the usual value (k = weight of the usual value)
+  function lean(vals, usual, k) { return vals.length ? (median(vals) * vals.length + usual * k) / (vals.length + k) : usual; }
+  function Style(gs, font) {
+    var per = [], wide = [], asc = [], desc = [], dig = [], lows = [], keys = Object.keys(gs.samples).sort();
+    keys.forEach(function (ch) {
+      if (chars(ch).length !== 1) return;
+      var lst = gs.usable(ch), fi = font.info(ch), sl = [];
+      lst.forEach(function (s) {
+        var r = slantOf(s.strokes); if (r !== null) sl.push(r);
+        if (ASC.indexOf(ch) >= 0) asc.push(s.bbox[3]);
+        if (DESC.indexOf(ch) >= 0) desc.push(s.bbox[2]);
+        if (LOWS.indexOf(ch) >= 0) lows.push(s.bbox[3]);
+        if (/^[0-9]$/.test(ch)) dig.push(s.bbox[3]);
+      });
+      var r0 = sl.length ? median(sl) : null;
+      if (r0 !== null) per.push(r0 - (fi && fi.slant !== null ? fi.slant : 0));
+      // width: the upright shape (slant taken out) against the font letter of the same character
+      if (fi && /^[\p{L}\p{N}]$/u.test(ch) && fi.h > 0.3 && fi.w / fi.h > 0.3) {
+        var ws = [];
+        lst.forEach(function (s) {
+          var b = bboxOf(s.strokes.map(function (st) { return st.map(function (p) { return [p[0] - (r0 || 0) * p[1], p[1]]; }); }));
+          if (b[3] - b[2] > 0.15) ws.push(((b[1] - b[0]) / (b[3] - b[2])) / (fi.w / fi.h));
+        });
+        if (ws.length) wide.push(median(ws));
+      }
+    });
+    var cap = gs.cap, xh = lows.length ? clamp(median(lows), 0.4 * cap, 0.85 * cap) : gs.xh * cap;
+    this.n = per.length;
+    this.slant = clamp(lean(per, STYLE_SLANT, 1), -0.35, 0.35);
+    var mid = median(per), sd = per.length >= 2 ? 1.4826 * median(per.map(function (v) { return Math.abs(v - mid); })) : STYLE_SD;
+    this.sd = clamp((sd * per.length + STYLE_SD * 2) / (per.length + 2), 0.03, 0.12);
+    this.wide = clamp(lean(wide, 1, 1), 0.75, 1.35);
+    this.cap = cap; this.xh = xh;
+    this.asc = asc.length ? clamp(median(asc), xh + 0.15, 1.5 * cap) : Math.max(xh + 0.2, 0.95 * cap);
+    this.desc = desc.length ? clamp(median(desc), -0.8 * cap, -0.1) : -0.5 * xh;
+    this.dig = dig.length ? clamp(median(dig), 0.6 * cap, 1.3 * cap) : cap;
+    // the habits stay the same while samples are added: seed = the oldest sample (then the smallest id)
+    var old = null, oldKey = '';
+    keys.forEach(function (k) { gs.samples[k].forEach(function (s) {
+      if (!old || s.created < old.created || (s.created === old.created && s.id < old.id)) { old = s; oldKey = k; }
+    }); });
+    this.seed = old ? hash32(old.id || oldKey) : 0x2545F491;
+    this.habits = {}; this.bases = {};
+  }
+  // the lasting habit of one standard letter in this handwriting
+  Style.prototype.habit = function (ch) {
+    if (!this.habits[ch]) {
+      var r = makeRng(hash32(this.seed + ':' + ch));
+      this.habits[ch] = { w: 1 + gauss(r, 0.05), s: gauss(r, this.sd * 0.8), dy: gauss(r, 0.008),
+                          A: 0.012 * r.uniform(0.5, 1.2), wp: [r.uniform(0, 6.28), r.uniform(0, 6.28), r.uniform(3, 6), r.uniform(3, 6)],
+                          e: [gauss(r, 0.012), gauss(r, 0.012), gauss(r, 0.012), gauss(r, 0.012)] };
+    }
+    return this.habits[ch];
+  };
+  // the font letter bent by its lasting habit (font units, cached: the same on every use)
+  Style.prototype.base = function (ch, strokes) {
+    if (!this.bases[ch]) {
+      var hb = this.habit(ch);
+      this.bases[ch] = strokes.map(function (s) { return s.map(function (p) { return bend(p, hb.wp, hb.A); }); });
+    }
+    return this.bases[ch];
+  };
+  function styleFor(gs, font) {
+    if (!gs._style || gs._styleFont !== font) { gs._style = new Style(gs, font); gs._styleFont = font; }
+    return gs._style;
+  }
+  // a slow, smooth bend of the whole letter (not noise): w = [phase x, phase y, freq y, freq x]
+  function bend(p, w, A) { return [p[0] + A * Math.sin(w[0] + p[1] * w[2] + p[0] * 2.1), p[1] + A * Math.sin(w[1] + p[0] * w[3] + p[1] * 1.7)]; }
+  // a stroke starts or ends a little earlier or later (a > 0 longer, a < 0 shorter): joins no longer meet exactly
+  function strokeEnds(st, a, b) {
+    var L = 0;
+    for (var i = 1; i < st.length; i++) L += Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]);
+    if (L < 0.15) return st;
+    return moveStart(moveStart(st, Math.max(a, -0.15 * L)).slice().reverse(), Math.max(b, -0.15 * L)).reverse();
+  }
+  function moveStart(st, a) {
+    var p = st[0], q = st[1], i, s;
+    if (a > 0) { s = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [[p[0] + (p[0] - q[0]) / s * a, p[1] + (p[1] - q[1]) / s * a]].concat(st); }
+    for (i = 1, a = -a; i < st.length; i++) {
+      s = Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]);
+      if (s >= a) { var t = s ? a / s : 0; return [[st[i - 1][0] + (st[i][0] - st[i - 1][0]) * t, st[i - 1][1] + (st[i][1] - st[i - 1][1]) * t]].concat(st.slice(i)); }
+      a -= s;
+    }
+    return st;
+  }
+
   /* ---------------- typesetter ---------------- */
   function Typesetter(gs, rng, o) {
     this.gs = gs; this.rng = rng;
@@ -281,6 +405,7 @@
     this.kerning = o.kerning === undefined ? 1 : o.kerning;
     this.labels = o.labels || { small: 'small', accent: '+ accent', 'case': 'case swapped', frac: 'fraction', font: 'standard' };
     this.font = o.fallbackFont === false ? null : fontSetFor(o.font);
+    this.style = this.font ? styleFor(gs, this.font) : null;
     this.real = !!o.realism;
     this.recent = {}; this.fallbacks = {}; this.missing = {}; this.cache = {}; this.fontChars = {};
   }
@@ -365,12 +490,13 @@
       }
     }
     if (!own && F && F.has(ch)) return ['f', ch];
-    // a scaled capital for a small letter (or the other way round) - only without the font,
-    // whose letter has the right shape
-    if (!F && /^\p{L}$/u.test(ch)) {
-      var up = ch.toUpperCase(), lo = ch.toLowerCase();
-      if (ch !== up && chars(up).length === 1 && gs.has(up)) { this.fallbacks[ch] = up + ' (' + L['case'] + ')'; return ['t', ['g', up], gs.xh, 0]; }
-      if (ch !== lo && chars(lo).length === 1 && gs.has(lo)) { this.fallbacks[ch] = lo + ' (' + L['case'] + ')'; return ['t', ['g', lo], Math.min(1.6, 1 / gs.xh), 0]; }
+    // a scaled capital for a small letter (or the other way round) - without the font, or for letters
+    // whose small form is only a smaller capital (o O, s S …): the writer's own shape beats the font
+    if (/^\p{L}$/u.test(ch) && (!F || CASE_SAME.indexOf(ch.toLowerCase()) >= 0)) {
+      // with the font: heights from the style, so the swapped letter matches the font letters beside it
+      var up = ch.toUpperCase(), lo = ch.toLowerCase(), S = F ? this.style : null, xr = S ? S.xh / S.cap : gs.xh;
+      if (ch !== up && chars(up).length === 1 && gs.has(up)) { this.fallbacks[ch] = up + ' (' + L['case'] + ')'; return ['t', ['g', up], xr, 0]; }
+      if (ch !== lo && chars(lo).length === 1 && gs.has(lo)) { this.fallbacks[ch] = lo + ' (' + L['case'] + ')'; return ['t', ['g', lo], Math.min(S ? 2.2 : 1.6, 1 / xr), 0]; }
     }
     return ['missing', ch];
   };
@@ -412,20 +538,26 @@
       });
     });
   };
-  // A character from the standard-handwriting font, fitted to this handwriting (size, x-height,
-  // slant) and varied like a real sample so it does not look printed.
+  // A character from the standard-handwriting font, fitted to this handwriting (Style: heights, width,
+  // slant and its spread), with the letter's own habit, and varied like a real sample on every use.
   TS.fontBox = function (ch) {
-    var gs = this.gs, v = this.v, rng = this.rng, g = this.font.glyphs[ch];
-    var k = gs.cap;
-    if (/^\p{Ll}$/u.test(ch)) k *= Math.max(0.8, Math.min(1.08, gs.xh / this.font.xh));
-    var sc = 1 + gauss(rng, 0.03 * v), rot = gauss(rng, 1.2 * v) * Math.PI / 180, dy = gauss(rng, 0.012 * v);
-    var cr = Math.cos(rot), sr = Math.sin(rot), sl = gs.slant, amp = 0.007 * v, ph = rng.uniform(0, 6.28), rcy = 0.45, re = this.realShape();
-    return new Box(this.tremor(g.strokes.map(function (st) { return st.map(function (p) {
-      var y = p[1] * k * sc, x = p[0] * k * sc * re.sx + (sl + re.sh) * y;
-      x += amp * Math.sin(ph + y * 9); y += amp * Math.sin(ph * 1.3 + x * 9);
-      var yr = y - rcy;
-      return [x * cr - yr * sr, rcy + x * sr + yr * cr + dy];
-    }); })));
+    var st = this.style, F = this.font, v = this.v, rng = this.rng, g = F.glyphs[ch], hb = st.habit(ch), fx = F.xh;
+    var low = /^\p{Ll}$/u.test(ch), digit = /^[0-9]$/.test(ch);
+    // heights: small letters in three zones (descender, x-height, ascender), the rest by cap height
+    var ky = digit ? st.dig : st.cap, kx = (low ? st.xh / fx : ky) * st.wide * hb.w;
+    var vy = low ? function (y) { return y < 0 ? y * st.desc / F.desc : y <= fx ? y * st.xh / fx : st.xh + (y - fx) * (st.asc - st.xh) / (1 - fx); }
+                 : function (y) { return y * ky; };
+    var sc = 1 + gauss(rng, 0.025 * v), sl = st.slant + hb.s + gauss(rng, st.sd * 0.45 * v), dy = hb.dy + gauss(rng, 0.012 * v);
+    var rot = gauss(rng, 0.5 * v) * Math.PI / 180, cr = Math.cos(rot), sr = Math.sin(rot), rcy = 0.45, re = this.realShape();
+    var A = 0.008 * v, w = [rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(3, 6), rng.uniform(3, 6)];
+    return new Box(this.tremor(st.base(ch, g.strokes).map(function (s, i) {
+      if (s.length > 1) s = strokeEnds(s, hb.e[(2 * i) % 4] + gauss(rng, 0.01 * v), hb.e[(2 * i + 1) % 4] + gauss(rng, 0.01 * v));
+      return s.map(function (p) {
+        var q = A ? bend([p[0] * kx * sc, vy(p[1]) * sc], w, A) : [p[0] * kx * sc, vy(p[1]) * sc], y = q[1];
+        var x = q[0] * re.sx + (sl + re.sh) * y, yr = y - rcy;
+        return [x * cr - yr * sr, rcy + x * sr + yr * cr + dy];
+      });
+    })));
   };
   TS.missingBox = function (ch) {
     this.missing[ch] = (this.missing[ch] || 0) + 1;
@@ -750,7 +882,7 @@
   }
 
   /* ---------------- output ---------------- */
-  function color(c) { return INK[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : INK.blue); }
+  function color(c) { return INK[c] || (/^#[0-9a-f]{6}$/i.test(c || '') ? c : INK.black); }
   function penWidth(o) { return o.pen || Math.max(0.25, (o.size || 5) * 0.075); }
   /* Ink strokes grouped by width factor (pen pressure, realism option): [[factor, strokes], ...]. */
   function inkGroups(pg) {
@@ -889,7 +1021,8 @@
   }
 
   var api = { GlyphSet: GlyphSet, FontSet: FontSet, Typesetter: Typesetter, buildPages: buildPages, parseBlock: parseBlock, APPROX: APPROX, drawPage: drawPage, toSVG: toSVG, toPDF: toPDF, toPDFBlob: toPDFBlob,
-              makeRng: makeRng, suspectReasons: suspectReasons, INK: INK, PAGE_SIZES: PAGE_SIZES, FALLBACKS: FB };
+              makeRng: makeRng, suspectReasons: suspectReasons, INK: INK, PAGE_SIZES: PAGE_SIZES, FALLBACKS: FB,
+              CASE_SAME: CASE_SAME, Style: Style, slantOf: slantOf, hash32: hash32 };
   if (typeof window !== 'undefined') window.Render = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

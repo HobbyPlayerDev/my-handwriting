@@ -231,7 +231,7 @@ I18N.add('es', 'Español', {
   'wiz.scriptsText': 'Se añaden sus letras especiales (ä ß, é ç, ñ ¿, ł ż …). El inglés no necesita ninguna.',
   'wiz.practiceTitle': 'Práctica',
   'set.fallbackOn': 'Completar los caracteres que faltan con una letra estándar',
-  'set.fallbackHint': 'Los caracteres que aún no has escrito aparecen con una letra sencilla y cuidada, ajustada a tu tamaño e inclinación. Desactivado: cuadros rojos.',
+  'set.fallbackHint': 'Los caracteres que aún no has escrito aparecen con una letra sencilla y cuidada, que se adapta a las letras que escribiste (tamaño, inclinación, anchura). Desactivado: cuadros rojos.',
   'write.fallbackOn': 'Completar caracteres que faltan (letra estándar)',
   'write.markdown': 'Formato (# título, - lista)',
   'write.fontUsed': 'En letra estándar: {c}',

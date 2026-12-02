@@ -7,7 +7,7 @@
   /* ------------------------------------------------------------------ *
    *  Constants – must match the Python renderer (data format version 1) *
    * ------------------------------------------------------------------ */
-  var APP_VERSION = '1.6.0';
+  var APP_VERSION = '1.7.0';
   var FORMAT = 'my-handwriting-glyphs';
   var LEGACY_FORMATS = ['handschrift-glyphs'];   // files from before the project was renamed
   var FORMAT_VERSION = 1;
@@ -19,7 +19,7 @@
   var ERASE_R = 0.06;                       // eraser radius in units
   var TEMPLATE_FONT = '"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
   var BASE_GROUPS = ['upper', 'lower', 'digits', 'punct', 'math', 'special'];
-  var PAPERS = ['blank', 'lined', 'grid'], SIZES = [3.5, 4, 5, 6, 8, 10, 14, 20], COLORS = ['blue', 'royal', 'black', 'pencil', 'red', 'green'];
+  var PAPERS = ['blank', 'lined', 'grid'], SIZES = [3.5, 4, 5, 6, 8, 10, 14, 20], COLORS = ['black', 'blue', 'royal', 'pencil', 'red', 'green'];
   var PAGES = ['a4', 'a5', 'letter'], ALIGNS = ['left', 'center', 'right'];
   var PAD_KEY = 'my-handwriting-padsize';     // device setting: size of the writing area in % (100 = fits the screen)
   var LINE_KEY = 'my-handwriting-padline';    // device setting: line width while writing in % (100 = normal)
@@ -40,8 +40,8 @@
       glyphs: {},
       settings: { target: 10, mode: 'char', penOnly: 'auto', custom: '', groups: {}, scripts: null,
                   template: true, templateAlpha: 0.15, lang: null, fallbackFont: true, realism: true,
-                  claude: { lang: null, paper: 'lined', size: 6, color: 'blue', page: 'a4', align: 'left', variation: 1 },
-                  write: { size: 6, paper: 'lined', page: 'a4', color: 'blue', align: 'left', variation: 1, transparent: false, text: null, markdown: false } },
+                  claude: { lang: null, paper: 'lined', size: 6, color: 'black', page: 'a4', align: 'left', variation: 1 },
+                  write: { size: 6, paper: 'lined', page: 'a4', color: 'black', align: 'left', variation: 1, transparent: false, text: null, markdown: false } },
       meta: { created: Date.now(), lastExport: null, samplesAtExport: 0, introSeen: false, wizardDone: false, current: null, persistAsked: false }
     };
   }

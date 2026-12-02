@@ -231,7 +231,7 @@ I18N.add('pl', 'Polski', {
   'wiz.scriptsText': 'Dochodzą ich litery specjalne (ä ß, é ç, ñ ¿, ł ż …). Angielski ich nie potrzebuje.',
   'wiz.practiceTitle': 'Ćwiczenie',
   'set.fallbackOn': 'Uzupełniaj brakujące znaki pismem standardowym',
-  'set.fallbackHint': 'Znaki, których jeszcze nie napisano, pojawią się w prostym, starannym piśmie dopasowanym do Twojego rozmiaru i nachylenia. Wyłączone: czerwone pola.',
+  'set.fallbackHint': 'Znaki, których jeszcze nie napisano, pojawią się w prostym, starannym piśmie, które dopasowuje się do napisanych liter (rozmiar, nachylenie, szerokość). Wyłączone: czerwone pola.',
   'write.fallbackOn': 'Uzupełniaj brakujące znaki (pismo standardowe)',
   'write.markdown': 'Formatowanie (# nagłówek, - lista)',
   'write.fontUsed': 'Standardowym pismem: {c}',

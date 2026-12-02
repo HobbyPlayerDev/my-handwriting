@@ -1,8 +1,9 @@
 # Personal handwriting samples - NEVER publish them (they are biometric-like personal data)
 skill/my-handwriting/data/
 data/
-my-handwriting-glyphs-*.json
-handschrift-glyphs-*.json
+my-handwriting-glyphs*.json
+handschrift-glyphs*.json
+/glyphs*.json
 *.glyphs.json
 my-handwriting-skill.zip
 *.zip

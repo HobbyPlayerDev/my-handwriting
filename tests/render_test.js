@@ -190,6 +190,53 @@ for (const bad of [{ size: 'abc' }, { variation: 'x' }, { margin: 'q', page: 'au
   const normal = R.buildPages('Hallo', gs, { page: 'a4', seed: 1, font: FONT }).pages[0];
   ok(normal.inkBox[0] > 15, 'normal margins: nothing moved');
 }
+// 12. the standard handwriting adapts to the writer (Style) and is not bent the same way everywhere
+{
+  const line = (x0, y0, x1, y1) => { const p = []; for (let i = 0; i <= 10; i++) p.push(Math.round(x0 + (x1 - x0) * i / 10), Math.round(y0 + (y1 - y0) * i / 10)); return p; };
+  const one = (strokes, id) => [{ id: id || 'a', strokes }];
+  // leaning letters (top 0.25 to the right), small x-height, short ascender, deep descender, wide n
+  const lean = { l: one([line(100, 0, 300, 800)], 'l1'), H: one([line(100, 0, 350, 1000), line(600, 0, 850, 1000), line(160, 500, 760, 500)]),
+                 a: one([line(100, 0, 220, 480), line(220, 480, 420, 480), line(420, 480, 300, 0)]),
+                 p: one([line(100, -400, 300, 450), line(300, 450, 500, 300)]),
+                 n: one([line(100, 0, 220, 480), line(220, 480, 900, 480), line(900, 480, 780, 0)]) };
+  const sg = new R.GlyphSet(lean, 1000), st = new R.Style(sg, new R.FontSet(FONT));
+  ok(st.slant > 0.12 && st.slant < 0.3, 'style: slant learned from a few letters (' + st.slant.toFixed(3) + ')');
+  ok(Math.abs(st.xh - 0.48) < 0.03 && Math.abs(st.asc - 0.8) < 0.03 && Math.abs(st.desc + 0.4) < 0.03, 'style: x-height ' + st.xh.toFixed(2) + ', ascender ' + st.asc.toFixed(2) + ', descender ' + st.desc.toFixed(2));
+  const wideSet = new R.GlyphSet({ n: lean.n, H: one([line(100, 0, 100, 1000), line(1100, 0, 1100, 1000), line(100, 500, 1100, 500)]) }, 1000);
+  const wst = new R.Style(wideSet, new R.FontSet(FONT));
+  ok(wst.wide > 1.25 && st.wide < 1.1, 'style: wide letters make the font wider (' + wst.wide.toFixed(2) + ', mixed ' + st.wide.toFixed(2) + ')');
+  const none = new R.Style(new R.GlyphSet({}, 1000), new R.FontSet(FONT));
+  ok(Math.abs(none.slant - 0.03) < 1e-9 && none.wide === 1 && none.sd === 0.05, 'style without samples: the usual values');
+  // font letters fitted: x and k reach the writer's x-height and ascender
+  const ts = new R.Typesetter(sg, R.makeRng(5), { font: FONT, variation: 0 });
+  const bx = ts.fontBox('x'), bk = ts.fontBox('k'), bq = ts.fontBox('q');
+  ok(Math.abs(bx.ymax - 0.48) < 0.06 && Math.abs(bk.ymax - 0.8) < 0.07 && Math.abs(bq.ymin + 0.4) < 0.07,
+     'font letters in the writer\'s heights: x ' + bx.ymax.toFixed(2) + ', k ' + bk.ymax.toFixed(2) + ', q ' + bq.ymin.toFixed(2));
+  // not one slant for all: letters lean differently, and the same letter differs a little each time
+  const t2 = new R.Typesetter(new R.GlyphSet({}, 1000), R.makeRng(3), { font: FONT, variation: 1 });
+  const slants = 'nmhuHNLITE'.split('').map(c => R.slantOf(t2.fontBox(c).ink));
+  const sp = Math.max(...slants) - Math.min(...slants);
+  ok(sp > 0.06, 'standard letters lean differently: ' + slants.map(v => v.toFixed(2)).join(' '));
+  const nn = Array.from({ length: 12 }, () => R.slantOf(t2.fontBox('n').ink)), spn = Math.max(...nn) - Math.min(...nn);
+  ok(spn > 0.02 && spn < sp * 1.5, 'the same letter varies a little each time (' + spn.toFixed(3) + ')');
+  // habits: the same for one handwriting (every document), different for another handwriting
+  const h1 = JSON.stringify(st.habit('e')), h2 = JSON.stringify(new R.Style(new R.GlyphSet(lean, 1000), new R.FontSet(FONT)).habit('e'));
+  const other = Object.assign({}, lean, { a: one(lean.a[0].strokes, '0') });
+  const more = Object.assign({}, lean, { A: [{ id: '00', created: 5, strokes: lean.H[0].strokes }] });
+  const hOf = g => JSON.stringify(new R.Style(new R.GlyphSet(g, 1000), new R.FontSet(FONT)).habit('e'));
+  ok(h1 === h2 && hOf(other) !== h1 && hOf(more) === h1, 'habits: stable per handwriting and while letters are added, different between handwritings');
+  // only small letters: a capital made from the own s matches the font capitals beside it
+  const lows = { s: one([line(100, 0, 400, 560)]), o: one([line(100, 0, 100, 560)]), a: one([line(100, 0, 300, 560)]) };
+  const tl = new R.Typesetter(new R.GlyphSet(lows, 1000), R.makeRng(2), { font: FONT, variation: 0 });
+  const bS = tl.boxFor(tl.plan('S')), bH = tl.boxFor(tl.plan('H'));
+  ok(tl.plan('S')[0] === 't' && Math.abs(bS.ymax - bH.ymax) < 0.08, 'S from the own s as tall as the font H (' + bS.ymax.toFixed(2) + ' vs ' + bH.ymax.toFixed(2) + ')');
+  ok(R.hash32('ab:ł') === 3068461270 && R.hash32('😀') === 3409036472, 'hash32 (same value as in Python): ' + R.hash32('ab:ł'));
+  // a small letter that is only a smaller capital: the own capital beats the font
+  ok(JSON.stringify(plan(new R.GlyphSet({ O: one([line(0, 0, 0, 1000)]) }, 1000), 'o')) === JSON.stringify(['t', ['g', 'O'], 0.62, 0]), 'o from the own O even with the font');
+  ok(plan(new R.GlyphSet({ O: one([line(0, 0, 0, 1000)]) }, 1000), 'p')[0] === 'f', 'p still from the font');
+  const lo = R.buildPages('o x', new R.GlyphSet({ X: one([line(0, 0, 500, 1000), line(500, 0, 0, 1000)]) }, 1000), { font: FONT, seed: 1 });
+  ok(lo.font.join('') === 'o', 'x from the own X, o from the font: ' + lo.font.join(''));
+}
 R.toPDFBlob(long.pages, { color: 'black' }).then(blob => blob.arrayBuffer()).then(ab => {
   const buf = Buffer.from(ab);
   checkPdf(buf, 'pdf-z');

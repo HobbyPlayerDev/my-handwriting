@@ -10,7 +10,7 @@ times in the my-handwriting web app and exported a file (`my-handwriting-glyphs-
 script `scripts/my_handwriting.py` in this skill's folder (Python 3.8+, standard library only)
 typesets the text with those samples: a random sample per character, natural variation, kerning,
 fractions, accents. Characters the user has not written are drawn in a neat standard handwriting
-that is fitted to their size and slant, so a document never has gaps.
+that adapts to the letters they wrote (size, slant, width, x-height), so a document never has gaps.
 
 **The user decides what to write.** It can be anything that is theirs: notes and summaries for
 learning, homework and worksheets, calculations, to-do lists, cards, thank-you letters, invitations,
@@ -75,7 +75,7 @@ earlier in the chat; keep a change for the rest of the chat):
 | bigger / smaller writing | `--size 8` / `--size 4` (capital height in mm: 3.5 4 5 6 8 10 14 20) |
 | blank / lined / squared paper | `--paper blank` / `lined` / `grid` |
 | A5, US letter, landscape, just the text | `--page a5` / `letter`, `--landscape`, `--page auto` |
-| in red, in pencil, a colour | `--color red` (blue black royal pencil red green or `#RRGGBB`) |
+| in red, in pencil, a colour | `--color red` (black blue royal pencil red green or `#RRGGBB`; default black) |
 | centred, right-aligned | `--align center` / `right` |
 | neater, more even / wilder, messier | `--irregularity 20` / `--irregularity 80` (0-100 %, 50 = default) |
 | less real, cleaner | `--no-realism` (`--realism` switches it back on) |

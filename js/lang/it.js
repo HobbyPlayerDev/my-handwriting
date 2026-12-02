@@ -231,7 +231,7 @@ I18N.add('it', 'Italiano', {
   'wiz.scriptsText': 'Le loro lettere speciali (ä ß, é ç, ñ ¿, ł ż …) vengono aggiunte. L’inglese non ne ha bisogno.',
   'wiz.practiceTitle': 'Esercizio',
   'set.fallbackOn': 'Completa i caratteri mancanti con una grafia standard',
-  'set.fallbackHint': 'I caratteri che non hai ancora scritto appaiono in una grafia semplice e ordinata, adattata alla tua dimensione e inclinazione. Disattivato: riquadri rossi.',
+  'set.fallbackHint': 'I caratteri che non hai ancora scritto appaiono in una grafia semplice e ordinata, che si adatta alle lettere che hai scritto (dimensione, inclinazione, larghezza). Disattivato: riquadri rossi.',
   'write.fallbackOn': 'Completa i caratteri mancanti (grafia standard)',
   'write.markdown': 'Formattazione (# titolo, - elenco)',
   'write.fontUsed': 'In grafia standard: {c}',
